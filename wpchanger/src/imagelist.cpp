@@ -13,7 +13,8 @@ RESTORE_COMPILER_WARNINGS
 // The first bytes of a list file, except in version 1, which starts with the first image's path length.
 // Must be a number above MaxPathLength when read as a length: loading in old versions of the app then fails.
 static const QByteArray FormatMarker = "WIL2";
-static constexpr int MaxPathLength = 3000;
+// In bytes of UTF-8. The longest path that Windows allows has 32767 UTF-16 characters, each of which takes up to 3 bytes.
+static constexpr int MaxPathLength = 32767 * 3;
 
 ImageList::ImageList()
 {

@@ -414,6 +414,21 @@ TEST_CASE_METHOD(ListFixture, "A list file cut short loads its complete entries 
 	CHECK(changer().isListModified());
 }
 
+TEST_CASE_METHOD(ListFixture, "The longest possible path is saved and loaded", "[list]")
+{
+	static constexpr int MaxWindowsPathLength = 32767;
+	const QString longPath = "C:/" + QString(MaxWindowsPathLength - 3, u'字'); // 3 bytes in UTF-8
+	// The file does not have to exist: images with parameters are not read
+	REQUIRE(changer().addImage(longPath, ImgParams{ 8, 8, 100, FIT }));
+	addImages({ "a" });
+	REQUIRE(changer().saveList(path("list.wil")));
+
+	REQUIRE(changer().loadList(path("list.wil")));
+	REQUIRE(changer().numImages() == 2);
+	CHECK((changer().image(0).imageFilePath() == longPath)); // The path is too long to be printed on a failure
+	CHECK_FALSE(changer().isListModified());
+}
+
 TEST_CASE_METHOD(ListFixture, "An empty list is loaded from its file and from an empty file", "[list]")
 {
 	SECTION("A saved empty list")

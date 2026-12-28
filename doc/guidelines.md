@@ -12,7 +12,8 @@ For new and changed code. Some older code does not follow them yet. The rules on
 - **Qt includes** go between `DISABLE_COMPILER_WARNINGS` and `RESTORE_COMPILER_WARNINGS`.
 - **Headers** start with `#pragma once`.
 - **Windows-only code** belongs in `desktopwallpaper.cpp`. Everything else has to work on macOS and Linux too.
-- Known Qt pitfalls: [images](../qtutils/docs/qt-image-quirks.md), [styling](../qtutils/docs/qt-styling-quirks.md).
+- Known Qt pitfalls: [images](../qtutils/docs/qt-image-quirks.md), [icons](../qtutils/docs/qt-icon-quirks.md),
+  [styling](../qtutils/docs/qt-styling-quirks.md).
 
 ## Dialogs and menus
 
