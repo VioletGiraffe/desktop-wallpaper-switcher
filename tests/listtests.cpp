@@ -3,6 +3,7 @@
 
 DISABLE_COMPILER_WARNINGS
 #include <QByteArray>
+#include <QComboBox>
 #include <QDir>
 #include <QFile>
 #include <QSettings>
@@ -37,6 +38,16 @@ protected:
 		QFile file(path(fileName));
 		REQUIRE(file.open(QIODevice::ReadOnly));
 		return file.readAll();
+	}
+
+	// As if the user chose it in the main window
+	void chooseDisplayMode(WPOPTIONS mode)
+	{
+		auto* comboBox = window().findChild<QComboBox*>("_wpModeComboBox");
+		const int index = comboBox->findData(int(mode));
+		REQUIRE(index >= 0);
+		comboBox->setCurrentIndex(index);
+		emit comboBox->activated(index);
 	}
 
 	bool titleShowsFile(const QString& fileName) { return window().windowTitle().endsWith(fileName); }
@@ -76,7 +87,6 @@ TEST_CASE_METHOD(ListFixture, "Changes to the list count as unsaved", "[list]")
 	REQUIRE(QFile::exists(path("one.wil")));
 
 	auto* rows = window().findChild<QTreeWidget*>("_imageList");
-	const auto chooseDisplayMode = [this](WPOPTIONS mode) { QMetaObject::invokeMethod(&window(), "displayModeChanged", Q_ARG(int, mode)); };
 
 	SECTION("Not when nothing changes")
 	{
@@ -115,6 +125,53 @@ TEST_CASE_METHOD(ListFixture, "Changes to the list count as unsaved", "[list]")
 		CHECK(changer().isListModified());
 		CHECK(titleShowsUnsavedMark());
 	}
+}
+
+TEST_CASE_METHOD(ListFixture, "The chosen display mode is shown and saved and used for the wallpaper", "[list][displaymode]")
+{
+	addImages({ "a", "b" });
+	const auto [mode, name] = GENERATE(table<WPOPTIONS, QString>({
+		{ CENTERED, "Center" }, { FIT, "Fit" }, { FILL, "Fill" }, { STRETCHED, "Stretch" }, { TILED, "Tile" }
+	}));
+	CAPTURE(name);
+	auto* rows = window().findChild<QTreeWidget*>("_imageList");
+	const auto rowOf = [rows](const QString& image) { return rows->findItems(image + ".png", Qt::MatchExactly, FileNameColumn).value(0); };
+
+	CHECK(rowOf("a")->text(DisplayModeColumn) == "Fit");
+	rows->clearSelection();
+	rowOf("a")->setSelected(true);
+	chooseDisplayMode(mode);
+	REQUIRE(changer().saveList(path("list.wil")));
+	REQUIRE(changer().loadList(path("list.wil")));
+
+	CHECK(rowOf("a")->text(DisplayModeColumn) == name);
+	CHECK(rowOf("b")->text(DisplayModeColumn) == "Fit");
+	const auto* comboBox = window().findChild<QComboBox*>("_wpModeComboBox");
+	rows->setCurrentItem(rowOf("b"));
+	CHECK(comboBox->currentText() == "Fit");
+	rows->setCurrentItem(rowOf("a"));
+	CHECK(comboBox->currentText() == name);
+
+	changer().setWallpaper(indexOf("a"));
+	CHECK(lastDisplayMode() == mode);
+}
+
+TEST_CASE_METHOD(ListFixture, "Display modes in list files keep their numbers and unknown ones load as Fit", "[list][displaymode]")
+{
+	addImages({ "a" });
+	REQUIRE(changer().saveList(path("list.wil")));
+	// The mode is stored last
+	const QByteArray withoutMode = readFile("list.wil").chopped(sizeof(int));
+
+	// 2 was "Default" in old versions
+	const auto [number, mode] = GENERATE(table<int, WPOPTIONS>({
+		{ 0, CENTERED }, { 1, FIT }, { 2, FIT }, { 3, FILL }, { 4, STRETCHED }, { 5, TILED }, { 6, FIT }, { -1, FIT }
+	}));
+	CAPTURE(number);
+	writeFile("list.wil", withoutMode + bytesOf(number));
+	REQUIRE(changer().loadList(path("list.wil")));
+	CHECK(changer().image(0).stretchMode() == mode);
+	CHECK_FALSE(changer().isListModified());
 }
 
 TEST_CASE_METHOD(ListFixture, "Cancelling Save As keeps the list's file and the unsaved mark", "[list]")

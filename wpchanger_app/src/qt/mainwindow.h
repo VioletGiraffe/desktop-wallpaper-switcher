@@ -65,8 +65,8 @@ private slots:
 
 	void onWPDblClick(QModelIndex);
 
-	// Wallpaper display mode changed
-	void displayModeChanged(int mode);
+	// Display mode chosen for the selected images
+	void displayModeChosen(int comboBoxIndex);
 
 	// Image browser requested
 	void openImageBrowser();

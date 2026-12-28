@@ -113,6 +113,9 @@ bool ImageList::loadList( const QString& filename )
 		if (cutShort)
 			break;
 
+		if (!std::ranges::contains(AllDisplayModes, params._wpDisplayMode))
+			params._wpDisplayMode = FIT;
+
 		newList.push_back(Image(QString::fromUtf8(path), params));
 	}
 

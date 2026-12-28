@@ -11,10 +11,20 @@ RESTORE_COMPILER_WARNINGS
 class QWidget;
 
 enum IMGFORMAT {JPG, BMP, PNG, GIF, TIFF, XBM, XPM, UNKN};
-enum WPOPTIONS {CENTERED, STRETCHED, SYSTEM_DEFAULT};
+// How the image is placed on the screen. The values are stored in list files. 2 was used by old versions.
+enum WPOPTIONS : int {
+	CENTERED = 0,
+	FIT = 1, // The whole image is visible, with bars if its proportions differ from the screen's
+	FILL = 3, // Covers the whole screen, cropped if its proportions differ from the screen's
+	STRETCHED = 4, // Covers the whole screen, distorted if its proportions differ from the screen's
+	TILED = 5
+};
+// In the order in which the user sees them
+inline constexpr WPOPTIONS AllDisplayModes[] = { CENTERED, FIT, FILL, STRETCHED, TILED };
+
 struct ImgParams
 {
-	ImgParams () : _width (0), _height(0), _fileSize(0), _fmt(UNKN), _wpDisplayMode(STRETCHED) {}
+	ImgParams () : _width (0), _height(0), _fileSize(0), _fmt(UNKN), _wpDisplayMode(FIT) {}
 	bool operator== (const ImgParams& other) const { return _width == other._width && _height == other._height && _fileSize == other._fileSize && _fmt == other._fmt && _wpDisplayMode == other._wpDisplayMode; }
 	bool operator!= (const ImgParams& other) const { return !operator==(other); }
 	int _width, _height;

@@ -72,6 +72,8 @@ protected:
 	QStringList switchToNext(int times);
 	// The images for which setting the wallpaper was attempted since the last call
 	QStringList takeSetAttempts();
+	// The mode with which the wallpaper was last set
+	[[nodiscard]] WPOPTIONS lastDisplayMode() const;
 
 	[[nodiscard]] QAction* action(const char* name) const;
 	[[nodiscard]] bool titleShowsUnsavedMark() const;

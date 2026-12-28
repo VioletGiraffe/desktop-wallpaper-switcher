@@ -67,7 +67,9 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(ui->actionSave_Image_List, SIGNAL(triggered()), SLOT(saveImageList()));
 	connect(ui->actionSave_Image_List_As, SIGNAL(triggered()), SLOT(saveImageListAs()));
 	connect(ui->actionLoad_Image_List, SIGNAL(triggered()), SLOT(loadImageList()));
-	connect(ui->_wpModeComboBox, SIGNAL(activated(int)), SLOT(displayModeChanged(int)));
+	for (const WPOPTIONS mode : AllDisplayModes)
+		ui->_wpModeComboBox->addItem(displayModeName(mode), int(mode));
+	connect(ui->_wpModeComboBox, &QComboBox::activated, this, &MainWindow::displayModeChosen);
 	connect(ui->actionBrowser, SIGNAL(triggered()), SLOT(openImageBrowser()));
 	connect(ui->actionSettings, SIGNAL(triggered()), SLOT(openSettings()));
 	connect(ui->actionSearch_images_by_file_name, SIGNAL(triggered()), SLOT(search()));
@@ -477,18 +479,12 @@ void MainWindow::onWPDblClick( QModelIndex )
 	}
 }
 
-//Wallpaper display mode changed
-void MainWindow::displayModeChanged (int mode)
+// Display mode chosen for the selected images
+void MainWindow::displayModeChosen(int comboBoxIndex)
 {
-	assert_r(mode >= 0 && mode <= SYSTEM_DEFAULT);
-
-	QList<QTreeWidgetItem*> selected = ui->_imageList->selectedItems();
-	const qsizetype numSelected = selected.size();
-	for (int i = 0; i < numSelected; ++i)
-	{
-		const size_t itemIdx = (size_t)_wpChanger.indexByID(selected[i]->data(0, IdRole).toULongLong());
-		_wpChanger.setStretchMode(itemIdx, WPOPTIONS(mode));
-	}
+	const WPOPTIONS mode = WPOPTIONS(ui->_wpModeComboBox->itemData(comboBoxIndex).toInt());
+	for (const qulonglong id : selectedImageIds())
+		_wpChanger.setStretchMode(_wpChanger.indexByID(id), mode);
 
 	updateImageList(true);
 }
@@ -546,7 +542,7 @@ void MainWindow::displayImageInfo (size_t imageIndex)
 	ui->_filePathIndicator->setText(img.imageFileFolder());
 	ui->_imageDimensionsIndicatorLabel->setText(QString("%1x%2").arg(img.params()._width).arg(img.params()._height));
 	ui->_imageSizeIndicatorLabel->setText(QString("%1 KB").arg(img.params()._fileSize / 1024));
-	ui->_wpModeComboBox->setCurrentIndex(img.params()._wpDisplayMode);
+	ui->_wpModeComboBox->setCurrentIndex(ui->_wpModeComboBox->findData(int(img.stretchMode())));
 	ui->_wpModeComboBox->setEnabled(true);
 }
 

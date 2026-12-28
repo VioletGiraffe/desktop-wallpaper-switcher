@@ -21,6 +21,7 @@ RESTORE_COMPILER_WARNINGS
 #include <vector>
 
 static QStringList setAttempts;
+static WPOPTIONS lastSetMode = CENTERED;
 
 static QString imageName(const QString& path)
 {
@@ -29,10 +30,11 @@ static QString imageName(const QString& path)
 
 // Replaces the function of the wpchanger library: the linker only takes desktopwallpaper.cpp from there for a symbol that is still undefined.
 // Another function in that file, once used, would bring in both definitions, and linking the tests would fail.
-bool setDesktopWallpaper(const QString& imagePath, WPOPTIONS /*displayMode*/)
+bool setDesktopWallpaper(const QString& imagePath, WPOPTIONS displayMode)
 {
 	const QString name = imageName(imagePath);
 	setAttempts.push_back(name);
+	lastSetMode = displayMode;
 	return !name.startsWith("unsettable");
 }
 
@@ -191,6 +193,11 @@ QStringList AppFixture::switchToNext(int times)
 QStringList AppFixture::takeSetAttempts()
 {
 	return std::exchange(setAttempts, {});
+}
+
+WPOPTIONS AppFixture::lastDisplayMode() const
+{
+	return lastSetMode;
 }
 
 QAction* AppFixture::action(const char* name) const

@@ -5,6 +5,24 @@
 
 static const QString currentWpMarkSymbol = QStringLiteral("▶");
 
+QString displayModeName(WPOPTIONS mode)
+{
+	switch (mode)
+	{
+	case CENTERED:
+		return "Center";
+	case FIT:
+		return "Fit";
+	case FILL:
+		return "Fill";
+	case STRETCHED:
+		return "Stretch";
+	case TILED:
+		return "Tile";
+	}
+	return {};
+}
+
 QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* = false*/)
 {
 	if (currentlySetWallpaper)
@@ -25,7 +43,7 @@ QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* 
 	setText(FileSizeColumn, QString("%1").arg(img.params()._fileSize / 1024) + " KB");
 	setData(FileSizeColumn, Qt::UserRole, img.params()._fileSize / 1024);	// This wallpaper's file size
 
-	setText(DisplayModeColumn, QString(img.params()._wpDisplayMode == CENTERED ? "Centered" : img.params()._wpDisplayMode == SYSTEM_DEFAULT ? "Default" : "Stretched"));
+	setText(DisplayModeColumn, displayModeName(img.stretchMode()));
 
 	setText(FolderColumn, img.imageFileFolder());
 

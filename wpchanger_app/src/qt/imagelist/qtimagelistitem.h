@@ -5,6 +5,7 @@
 #include "image.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QString>
 #include <QTreeWidgetItem>
 RESTORE_COMPILER_WARNINGS
 
@@ -21,6 +22,8 @@ enum {
 	ImageFormatColumn,
 	FolderColumn
 };
+
+QString displayModeName(WPOPTIONS mode);
 
 class QtImageListItem : public QTreeWidgetItem
 {
