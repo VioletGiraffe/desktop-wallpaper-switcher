@@ -14,7 +14,7 @@ up on the next qmake run, which the scripts always do.
 |---|---|
 | `scripts\build.bat` | Builds the app. `-Configuration debug`, `-Rebuild` |
 | `scripts\run_tests.bat` | Builds and runs the tests. `-Configuration debug`, `-BuildOnly`, `-NoBuild`, `-NoSplit`; other arguments go to Catch2 |
-| `installer\create_installer.bat` | Builds the app and `installer\WallpaperSwitcher.exe` |
+| `installer\create_installer.bat` | Builds the app and `installer\WallpaperSwitcher.exe`. `-NoBuild` packs the app that is already built |
 | `update_repository.bat`, `.sh` | Pulls the repository, then the latest default branch of every submodule |
 
 - Release is the default configuration. Output goes to `bin\<configuration>`.

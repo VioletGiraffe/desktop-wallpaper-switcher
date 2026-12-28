@@ -29,16 +29,24 @@ jobs:
         if ($LASTEXITCODE) { throw "7z failed with exit code $LASTEXITCODE" }
         "QT_ROOT_DIR=$env:RUNNER_TEMP\Qt" >> $env:GITHUB_ENV
 
-    - name: Build and run the tests
+    - name: Build the tests
+      shell: cmd
+      run: scripts\run_tests.bat -BuildOnly
+
+    - name: Run the tests
       shell: cmd
       # -NoSplit: some tests rely on short waits, which a second process could make less reliable on a slow runner
-      run: scripts\run_tests.bat -NoSplit
+      run: scripts\run_tests.bat -NoBuild -NoSplit
       # A test that hangs would hold the job for hours otherwise
-      timeout-minutes: 20
+      timeout-minutes: 5
 
-    - name: Build the app and the installer
+    - name: Build the app
       shell: cmd
-      run: installer\create_installer.bat
+      run: scripts\build.bat
+
+    - name: Build the installer
+      shell: cmd
+      run: installer\create_installer.bat -NoBuild
 
     - name: Upload the installer
       uses: actions/upload-artifact@v7
