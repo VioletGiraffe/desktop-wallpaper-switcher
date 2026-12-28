@@ -33,6 +33,7 @@ public:
 	std::vector<qulonglong> deleteFilesFromDisk (const std::vector<size_t>& indexes, DeletionMode mode);
 
 	bool saveList (const QString& filename);
+	// Also loads files of version 1, which the next save converts.
 	// The current list stays unchanged on failure.
 	// A file that was cut short loads the images before the cut, and the list then counts as modified.
 	bool loadList (const QString& filename);

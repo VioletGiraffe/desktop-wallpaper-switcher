@@ -10,8 +10,6 @@ RESTORE_COMPILER_WARNINGS
 
 class QWidget;
 
-// Not used: only stored in list files, as a part of ImgParams
-enum IMGFORMAT {JPG, BMP, PNG, GIF, TIFF, XBM, XPM, UNKN};
 // How the image is placed on the screen. The values are stored in list files. 2 was used by old versions.
 enum WPOPTIONS : int {
 	CENTERED = 0,
@@ -25,14 +23,13 @@ inline constexpr WPOPTIONS AllDisplayModes[] = { CENTERED, FIT, FILL, STRETCHED,
 
 struct ImgParams
 {
-	ImgParams () : _width (0), _height(0), _fileSize(0), _fmt(UNKN), _wpDisplayMode(FIT) {}
-	bool operator== (const ImgParams& other) const { return _width == other._width && _height == other._height && _fileSize == other._fileSize && _fmt == other._fmt && _wpDisplayMode == other._wpDisplayMode; }
-	bool operator!= (const ImgParams& other) const { return !operator==(other); }
-	int _width, _height;
-	int _fileSize;
-	IMGFORMAT _fmt;
-	WPOPTIONS _wpDisplayMode;
-} ;
+	bool operator== (const ImgParams& other) const = default;
+
+	int _width = 0;
+	int _height = 0;
+	int _fileSize = 0;
+	WPOPTIONS _wpDisplayMode = FIT;
+};
 
 //Class for Image object
 class Image

@@ -10,6 +10,11 @@ RESTORE_COMPILER_WARNINGS
 #include <algorithm>
 #include <utility>
 
+// The first bytes of a list file, except in version 1, which starts with the first image's path length.
+// Must be a number above MaxPathLength when read as a length: loading in old versions of the app then fails.
+static const QByteArray FormatMarker = "WIL2";
+static constexpr int MaxPathLength = 3000;
+
 ImageList::ImageList()
 {
 }
@@ -69,13 +74,20 @@ bool ImageList::saveList( const QString& filename )
 	if (!file.open(QIODevice::WriteOnly))
 		return false;
 
-	for (size_t i = 0; i < _list.size(); ++i)
+	const auto writeInt = [&file](int value) { file.write(reinterpret_cast<const char*>(&value), sizeof(value)); };
+
+	file.write(FormatMarker);
+	for (const Image& image : _list)
 	{
-		const QByteArray path = _list[i].imageFilePath().toUtf8();
-		const int pathSize = static_cast<int>(path.size());
-		file.write((const char*)&pathSize, sizeof (pathSize));
-		file.write(path.constData(), path.size());
-		file.write((const char*)&_list[i].params(), sizeof(ImgParams));
+		const QByteArray path = image.imageFilePath().toUtf8();
+		writeInt(static_cast<int>(path.size()));
+		file.write(path);
+
+		const ImgParams& params = image.params();
+		writeInt(params._width);
+		writeInt(params._height);
+		writeInt(params._fileSize);
+		writeInt(params._wpDisplayMode);
 	}
 
 	// Also fails if any of the writes failed; the old file then stays
@@ -92,29 +104,37 @@ bool ImageList::loadList( const QString& filename )
 	if (!file.open(QIODevice::ReadOnly))
 		return false;
 
-	const auto readExactly = [&file](void* data, qint64 size) { return file.read(static_cast<char*>(data), size) == size; };
+	const auto readInt = [&file](int& value) { return file.read(reinterpret_cast<char*>(&value), sizeof(value)) == sizeof(value); };
+
+	const bool isVersion1 = file.peek(FormatMarker.size()) != FormatMarker;
+	if (!isVersion1)
+		file.skip(FormatMarker.size());
 
 	decltype(_list) newList;
 	bool cutShort = false;
 	while (!file.atEnd())
 	{
 		int pathLength = 0;
-		cutShort = !readExactly(&pathLength, sizeof (pathLength));
+		cutShort = !readInt(pathLength);
 		if (cutShort)
 			break;
 
-		static constexpr int MaxPathLength = 3000;
 		if (pathLength < 0 || pathLength > MaxPathLength)
 			return false;
 
 		const QByteArray path = file.read(pathLength);
 		ImgParams params;
-		cutShort = path.size() != pathLength || !readExactly(&params, sizeof(params));
+		int unusedImageFormat = 0; // Only in version 1
+		int displayMode = 0;
+		cutShort = path.size() != pathLength
+			|| !readInt(params._width) || !readInt(params._height) || !readInt(params._fileSize)
+			|| (isVersion1 && !readInt(unusedImageFormat))
+			|| !readInt(displayMode);
 		if (cutShort)
 			break;
 
-		if (!std::ranges::contains(AllDisplayModes, params._wpDisplayMode))
-			params._wpDisplayMode = FIT;
+		if (std::ranges::contains(AllDisplayModes, static_cast<WPOPTIONS>(displayMode)))
+			params._wpDisplayMode = static_cast<WPOPTIONS>(displayMode);
 
 		newList.push_back(Image(QString::fromUtf8(path), params));
 	}

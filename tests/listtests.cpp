@@ -253,6 +253,41 @@ TEST_CASE_METHOD(ListFixture, "Display modes in list files keep their numbers an
 	CHECK_FALSE(changer().isListModified());
 }
 
+TEST_CASE_METHOD(ListFixture, "A list file of version 1 is loaded and the next save converts it", "[list]")
+{
+	const auto recordStart = [this](const QString& name, int width, int height, int fileSize) {
+		const QByteArray imageFile = imagePath(name).toUtf8();
+		return bytesOf(int(imageFile.size())) + imageFile + bytesOf(width) + bytesOf(height) + bytesOf(fileSize);
+	};
+	const QByteArray first = recordStart("a", 1920, 1080, 300'000);
+	const QByteArray second = recordStart("картинка", 640, 480, 50'000);
+	const QByteArray unusedImageFormat = bytesOf(7);
+	const QByteArray version1 = first + unusedImageFormat + bytesOf(TILED) + second + unusedImageFormat + bytesOf(2);
+	const QByteArray version2 = "WIL2" + first + bytesOf(TILED) + second + bytesOf(FIT);
+
+	const auto checkList = [this] {
+		CHECK(listedImages() == QStringList{ "a", "картинка" });
+		CHECK(changer().image(0).params() == ImgParams{ 1920, 1080, 300'000, TILED });
+		CHECK(changer().image(1).params() == ImgParams{ 640, 480, 50'000, FIT }); // 2 was "Default" in old versions
+	};
+
+	writeFile("list.wil", version1);
+	REQUIRE(changer().loadList(path("list.wil")));
+	checkList();
+	CHECK_FALSE(changer().isListModified());
+	CHECK(readFile("list.wil") == version1);
+
+	REQUIRE(changer().saveList(path("list.wil")));
+	CHECK(readFile("list.wil") == version2);
+	REQUIRE(changer().loadList(path("list.wil")));
+	checkList();
+
+	writeFile("short.wil", version1.chopped(1));
+	REQUIRE(changer().loadList(path("short.wil")));
+	CHECK(listedImages() == QStringList{ "a" });
+	CHECK(changer().isListModified());
+}
+
 TEST_CASE_METHOD(ListFixture, "Cancelling Save As keeps the list's file and the unsaved mark", "[list]")
 {
 	addImages({ "a" });
@@ -352,6 +387,7 @@ TEST_CASE_METHOD(ListFixture, "A damaged list file is reported and does not repl
 		{ "A path length too large, at the start", bytesOf(0x7fffffff) + "garbage" },
 		{ "A negative path length, after good entries", good + bytesOf(-5) + "garbage" },
 		{ "Cut short in the first entry", good.left(12) },
+		{ "An unknown format version", "WIL3" + good.sliced(4) },
 	};
 	for (const auto& [damage, contents] : damagedFiles)
 	{
@@ -377,10 +413,17 @@ TEST_CASE_METHOD(ListFixture, "A list file cut short loads its complete entries 
 	CHECK(changer().isListModified());
 }
 
-TEST_CASE_METHOD(ListFixture, "An empty file loads as an empty list", "[list]")
+TEST_CASE_METHOD(ListFixture, "An empty list is loaded from its file and from an empty file", "[list]")
 {
+	SECTION("A saved empty list")
+	{
+		REQUIRE(changer().saveList(path("empty.wil")));
+	}
+	SECTION("An empty file")
+	{
+		writeFile("empty.wil", {}); // How version 1 stores an empty list
+	}
 	addImages({ "a" });
-	writeFile("empty.wil", {});
 	CHECK(changer().loadList(path("empty.wil")));
 	CHECK(changer().numImages() == 0);
 	CHECK_FALSE(changer().isListModified());

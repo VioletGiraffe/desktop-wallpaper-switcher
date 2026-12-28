@@ -49,9 +49,10 @@ because Windows neither moves nor deletes an open file. New code that opens imag
 
 - **Settings:** `QSettings`, organization `VGSoft`, application `WPChanger`. The keys are in `settings.h`, except those of the
   main window's layout, which `CPersistenceEnabler` (qtutils) stores.
-- **Image lists (`.wil`):** one record per image, without a header: the path's length in bytes (32-bit), the path in UTF-8, and `ImgParams`
-  as it is in memory. Existing files therefore fix the layout of `ImgParams` and the values of `WPOPTIONS`: only add new values.
-  `IMGFORMAT` is no longer used.
+- **Image lists (`.wil`):** the marker `WIL2`, then one record per image: the path's length in bytes, the path in UTF-8, width, height,
+  file size and display mode. All numbers are 32-bit little-endian. Existing files fix the values of `WPOPTIONS`: only add new ones.
+  - Version 1 is loaded but no longer written. It has no marker, and an unused number before the display mode.
+  - Versions of the app that only read version 1 report a newer file as damaged. A new format version needs another marker.
 - **`Wallpaper.jpg`**, in the app's local data folder: a copy of the current wallpaper, if Windows may be unable to read its format
   (`fileReadableByWindows()`). Windows does not report this: without the optional WebP Image Extensions, setting a WebP file returns
   success and leaves the desktop without a picture.
