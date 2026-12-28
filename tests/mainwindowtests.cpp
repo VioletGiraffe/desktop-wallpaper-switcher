@@ -5,10 +5,14 @@
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
 #include <QDialogButtonBox>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
 #include <QFile>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
+#include <QMimeData>
 #include <QPushButton>
 #include <QSettings>
 #include <QSpinBox>
@@ -16,6 +20,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QStatusTipEvent>
 #include <QTimer>
 #include <QTreeWidget>
+#include <QUrl>
 RESTORE_COMPILER_WARNINGS
 
 #include <set>
@@ -57,6 +62,42 @@ TEST_CASE_METHOD(AppFixture, "The main window hides in the tray at the start and
 	window().show();
 	QCoreApplication::processEvents();
 	CHECK(window().isVisible());
+}
+
+TEST_CASE_METHOD(AppFixture, "Files dropped with Shift held are reported as copied and not as moved", "[window]")
+{
+	addImages({ "a" }); // Creates the file
+	removeImages({ "a" });
+	QMimeData mimeData;
+	mimeData.setUrls({ QUrl::fromLocalFile(imagePath("a")) });
+	const auto send = [this](QDropEvent& event) { static_cast<QObject&>(window()).event(&event); };
+
+	SECTION("The source offers a copy")
+	{
+		const Qt::DropActions actions = Qt::CopyAction | Qt::MoveAction | Qt::LinkAction;
+		QDragEnterEvent enter(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::ShiftModifier);
+		QDragMoveEvent move(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::ShiftModifier);
+		QDropEvent drop(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::ShiftModifier);
+		REQUIRE(drop.proposedAction() == Qt::MoveAction);
+		for (QDropEvent* event : { static_cast<QDropEvent*>(&enter), static_cast<QDropEvent*>(&move), &drop })
+		{
+			CAPTURE(event->type());
+			send(*event);
+			CHECK(event->isAccepted());
+			CHECK(event->dropAction() == Qt::CopyAction);
+		}
+		CHECK(listedImages() == QStringList{ "a" });
+	}
+	SECTION("The source only offers a move")
+	{
+		QDragEnterEvent enter(QPointF(5, 5), Qt::MoveAction, &mimeData, Qt::LeftButton, Qt::NoModifier);
+		QDropEvent drop(QPointF(5, 5), Qt::MoveAction, &mimeData, Qt::LeftButton, Qt::NoModifier);
+		send(enter);
+		CHECK_FALSE(enter.isAccepted());
+		send(drop);
+		CHECK_FALSE(drop.isAccepted());
+		CHECK(listedImages().isEmpty());
+	}
 }
 
 TEST_CASE_METHOD(AppFixture, "The status bar shows status tips", "[window]")

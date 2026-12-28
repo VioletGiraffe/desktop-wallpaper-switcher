@@ -115,8 +115,9 @@ private:
 	// Replaces the selection: an image that was already selected may be the one to keep when the user deletes the selected ones
 	void selectOnly(const std::vector<qulonglong>& imageIds);
 
-	void dropEvent(QDropEvent*);
-	void dragEnterEvent(QDragEnterEvent *event);
+	void dropEvent(QDropEvent*) override;
+	void dragEnterEvent(QDragEnterEvent *event) override;
+	void dragMoveEvent(QDragMoveEvent *event) override;
 
 	//Displays a given message in the status bar
 	void setStatusBarMessage(const QString& msg);
