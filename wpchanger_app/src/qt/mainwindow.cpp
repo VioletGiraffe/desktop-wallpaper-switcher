@@ -13,6 +13,7 @@
 DISABLE_COMPILER_WARNINGS
 #include "ui_mainwindow.h"
 
+#include <QCloseEvent>
 #include <QFileDialog>
 #include <QTreeView>
 #include <QUrl>
@@ -295,6 +296,17 @@ void MainWindow::saveGeometryToSettings()
 	s.setValue(SETTINGS_WINDOW_STATE, saveState());
 	s.setValue(SETTINGS_LIST_GEOMETRY, ui->_imageList->header()->saveGeometry());
 	s.setValue(SETTINGS_LIST_STATE, ui->_imageList->header()->saveState());
+}
+
+void MainWindow::closeEvent(QCloseEvent* event)
+{
+	// Spontaneous: the user closes the window. Otherwise the app is quitting, and ignoring the event would stop that.
+	if (event->spontaneous())
+	{
+		// Accepting the event would destroy the native window. On Windows, Qt only emits commitDataRequest while the app has one, even if hidden.
+		event->ignore();
+		hide();
+	}
 }
 
 void MainWindow::exitApp()

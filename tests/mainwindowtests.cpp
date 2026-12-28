@@ -4,6 +4,7 @@
 
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
+#include <QCloseEvent>
 #include <QDialogButtonBox>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
@@ -21,6 +22,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QTimer>
 #include <QTreeWidget>
 #include <QUrl>
+#include <QWindow>
 RESTORE_COMPILER_WARNINGS
 
 #include <functional>
@@ -52,6 +54,13 @@ static void showAndKeepVisible(MainWindow& window)
 	window.show();
 	REQUIRE(waitUntil([&window] { return !window.isVisible(); }));
 	window.show();
+}
+
+// Sent the way Qt delivers a click on the close button. QWidget::close() sends the window an event that is not spontaneous.
+static void clickCloseButton(MainWindow& window)
+{
+	QCloseEvent event;
+	QCoreApplication::sendEvent(window.windowHandle(), &event);
 }
 
 TEST_CASE_METHOD(AppFixture, "The main window hides in the tray at the start and stays open when shown again", "[window]")
@@ -169,8 +178,9 @@ TEST_CASE_METHOD(AppFixture, "Closing the main window hides it and keeps the app
 	{
 		CAPTURE(i);
 		REQUIRE(window().isVisible());
-		CHECK_FALSE(appQuitsAfter([this] { window().close(); }));
+		CHECK_FALSE(appQuitsAfter([this] { clickCloseButton(window()); }));
 		CHECK_FALSE(window().isVisible());
+		CHECK(window().windowHandle()->handle() != nullptr); // See MainWindow::closeEvent()
 		window().show();
 	}
 	CHECK(dialogs.takeNumMessageBoxes() == 0);
@@ -199,7 +209,7 @@ TEST_CASE_METHOD(AppFixture, "Exit asks once about unsaved changes", "[window][e
 	if (windowState != "never shown")
 		showAndKeepVisible(window());
 	if (windowState == "closed")
-		window().close();
+		clickCloseButton(window());
 	addImages({ "a" });
 
 	SECTION("Cancel keeps the app running")

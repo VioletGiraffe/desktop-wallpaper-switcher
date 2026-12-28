@@ -38,6 +38,7 @@ public:
 
 protected:
 	virtual bool event(QEvent * event);
+	void closeEvent(QCloseEvent* event) override;
 
 private slots:
 	// Launch the search UI
