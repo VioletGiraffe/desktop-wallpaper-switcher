@@ -1,5 +1,9 @@
 #include "qtimagelistitem.h"
 
+DISABLE_COMPILER_WARNINGS
+#include <QDir>
+RESTORE_COMPILER_WARNINGS
+
 static const QString currentWpMarkSymbol = QStringLiteral("▶");
 
 QString displayModeName(WPOPTIONS mode)
@@ -30,9 +34,10 @@ QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* 
 	setData(0, IdRole, QVariant(id)); // This WP's ID
 
 	setText(FileNameColumn, img.imageFileName());
+	setToolTip(FileNameColumn, QDir::toNativeSeparators(img.imageFilePath())); // The column cuts long names
 
 	const double bpp = img.params()._fileSize * 8 / double (img.params()._width * img.params()._height);
-	setText(BppColumn, QString::number(bpp, 'g', 3));
+	setText(BppColumn, QString::number(bpp, 'f', 2));
 
 	setText(DimensionsColumn, QString("%1x%2").arg(img.params()._width).arg(img.params()._height));
 	setData(DimensionsColumn, Qt::UserRole, img.params()._width * img.params()._height);	// This wallpaper's resolution

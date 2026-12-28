@@ -218,6 +218,9 @@
        <property name="selectionMode">
         <enum>QAbstractItemView::ExtendedSelection</enum>
        </property>
+       <property name="textElideMode">
+        <enum>Qt::ElideMiddle</enum>
+       </property>
        <property name="rootIsDecorated">
         <bool>false</bool>
        </property>
@@ -276,7 +279,7 @@
        </column>
        <column>
         <property name="text">
-         <string>Physical size</string>
+         <string>Size</string>
         </property>
        </column>
        <column>

@@ -9,6 +9,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QApplication>
 #include <QCloseEvent>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
@@ -93,7 +94,7 @@ TEST_CASE_METHOD(AppFixture, "The main window's layout is the same after a resta
 
 	addImages({ "a" });
 	saveAsActiveList();
-	restartApp(); // Loading the list fits the columns to their contents. The saved widths must win over that.
+	restartApp();
 	window().show();
 	window().resize(700, 500);
 	QCoreApplication::processEvents();
@@ -120,6 +121,41 @@ TEST_CASE_METHOD(AppFixture, "The main window's layout is the same after a resta
 	CHECK(window().size() == QSize(700, 500));
 	CHECK(splitter()->sizes() == sizes);
 	CHECK(header()->sectionSize(ImageFormatColumn) == columnWidth);
+}
+
+TEST_CASE_METHOD(AppFixture, "The columns of an empty list have default widths for typical images", "[window][list]")
+{
+	auto* list = window().findChild<QTreeWidget*>("_imageList");
+	CHECK(list->topLevelItemCount() == 0);
+	for (const int column : { MarkerColumn, BppColumn, DimensionsColumn, FileSizeColumn, DisplayModeColumn, ImageFormatColumn })
+	{
+		CAPTURE(column);
+		CHECK(list->columnWidth(column) < list->columnWidth(FileNameColumn));
+	}
+}
+
+TEST_CASE_METHOD(AppFixture, "Changes to the list keep the user's column widths", "[window][list]")
+{
+	auto* list = window().findChild<QTreeWidget*>("_imageList");
+	for (int column = 0; column < FolderColumn; ++column) // The last one stretches
+		list->setColumnWidth(column, 60 + column);
+
+	addImages({ "a", QString(100, 'b') });
+	CHECK(changer().setWallpaper(1));
+	list->selectAll();
+	CHECK(QMetaObject::invokeMethod(&window(), "displayModeChosen", Q_ARG(int, 0)));
+	for (int column = 0; column < FolderColumn; ++column)
+	{
+		CAPTURE(column);
+		CHECK(list->columnWidth(column) == 60 + column);
+	}
+}
+
+TEST_CASE_METHOD(AppFixture, "The tooltip of an image's name shows the full path", "[window][list]")
+{
+	addImages({ "a" });
+	const auto* row = window().findChild<QTreeWidget*>("_imageList")->topLevelItem(0);
+	CHECK(row->toolTip(FileNameColumn) == QDir::toNativeSeparators(imagePath("a")));
 }
 
 TEST_CASE_METHOD(AppFixture, "Dropped files are reported as copied although a move is proposed", "[window]")

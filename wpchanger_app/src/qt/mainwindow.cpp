@@ -40,6 +40,19 @@ RESTORE_COMPILER_WARNINGS
 #include <set>
 #include <vector>
 
+static void fitColumnsToSampleRow(QTreeWidget* list)
+{
+	// The longest values to expect, but only a typical name and folder: these two can be of any length
+	QTreeWidgetItem sampleRow{ QStringList{ "▶", "mountain-lake-sunrise-3840x2160.jpg", "0.09", "15360x8640", "99999 KB", displayModeName(STRETCHED), "Unknown",
+		"C:/Users/Username/Pictures/Wallpapers" } };
+	assert_r(sampleRow.columnCount() == list->columnCount());
+
+	list->addTopLevelItem(&sampleRow);
+	for (int column = 0; column < list->columnCount(); ++column)
+		list->resizeColumnToContents(column);
+	// The destructor of sampleRow removes it from the list
+}
+
 MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	QMainWindow(parent),
 	ui(new Ui::MainWindow),
@@ -57,6 +70,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 
 
 	ui->_imageList->sortByColumn(FileNameColumn, Qt::AscendingOrder);
+	fitColumnsToSampleRow(ui->_imageList); // The stored widths replace these when the window is first shown
 
 	ui->statusBar->addWidget(&_statusBarMsgLabel);
 
@@ -221,11 +235,6 @@ void MainWindow::updateImageList(bool totalUpdate)
 
 	const int topLevelItemCount = ui->_imageList->topLevelItemCount();
 	assert_r(_imageListWidgetItems.size() == (size_t)topLevelItemCount);
-
-	for (int column = 0; column < ui->_imageList->columnCount(); ++column)
-	{
-		ui->_imageList->resizeColumnToContents(column);
-	}
 
 	connect(ui->_imageList, &QTreeWidget::currentItemChanged, this, &MainWindow::onImgSelected);
 	_statusBarNumImages.setText(QString ("%1 images in the list").arg(_wpChanger.numImages()));
@@ -509,7 +518,6 @@ void MainWindow::displayModeChosen(int comboBoxIndex)
 		_wpChanger.setStretchMode(_wpChanger.indexByID(id), mode);
 		_imageListWidgetItems.at(id)->setDisplayMode(mode);
 	}
-	ui->_imageList->resizeColumnToContents(DisplayModeColumn);
 
 	_discardConfirmed = false;
 	updateWindowTitle();
@@ -758,8 +766,6 @@ void MainWindow::wallpaperChanged(size_t index)
 		else
 			item->setCurrent(false);
 	}
-
-	ui->_imageList->resizeColumnToContents(MarkerColumn);
 }
 
 void MainWindow::timeToNextSwitch(size_t seconds)

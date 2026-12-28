@@ -6,6 +6,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QTreeWidget>
 RESTORE_COMPILER_WARNINGS
@@ -125,6 +126,14 @@ TEST_CASE_METHOD(ListFixture, "Changes to the list count as unsaved", "[list]")
 		CHECK(changer().isListModified());
 		CHECK(titleShowsUnsavedMark());
 	}
+}
+
+TEST_CASE_METHOD(ListFixture, "The bits per pixel are shown with two decimals", "[list]")
+{
+	addImages({ "a" });
+	const QString bpp = window().findChild<QTreeWidget*>("_imageList")->topLevelItem(0)->text(BppColumn);
+	CAPTURE(bpp);
+	CHECK(QRegularExpression{ R"(^\d+\.\d\d$)" }.match(bpp).hasMatch());
 }
 
 TEST_CASE_METHOD(ListFixture, "The chosen display mode is shown and saved and used for the wallpaper", "[list][displaymode]")
