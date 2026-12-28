@@ -116,6 +116,8 @@ private:
 	// Holds exactly the images in the list
 	std::map<qulonglong /*id*/, size_t /*index*/> _indexById;
 	bool         _bUpdatesEnabled;
+	// More than 1 when a deletion is started during another one: moving a file to Trash can process window messages
+	int          _numDeletionsInProgress = 0;
 
 // Time
 	// List of previously active wallpapers for back/forth navigation

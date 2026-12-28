@@ -50,7 +50,7 @@ public:
 
 	qulonglong id() const;
 
-	// Careful, expensive operation
+	// Careful, expensive operation. 0 if the file cannot be read.
 	qulonglong contentsHash() const;
 
 private:

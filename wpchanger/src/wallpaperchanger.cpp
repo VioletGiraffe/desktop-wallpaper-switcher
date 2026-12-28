@@ -115,6 +115,9 @@ bool WallpaperChanger::setWallpaper( size_t idx, bool addToHistory /*= true*/ )
 // Delete images from disk by IDs
 std::vector<qulonglong> WallpaperChanger::deleteImagesFromDisk(const std::vector<qulonglong> &batchIDs, DeletionMode mode)
 {
+	if (++_numDeletionsInProgress == 1)
+		invokeCallback(&WallpaperWatcher::aboutToDeleteFiles);
+
 	std::vector<size_t> batchIndexes;
 	for (auto id = batchIDs.begin(); id != batchIDs.end(); ++id)
 	{
@@ -123,9 +126,9 @@ std::vector<qulonglong> WallpaperChanger::deleteImagesFromDisk(const std::vector
 			batchIndexes.push_back(index->second);
 	}
 
-	invokeCallback(&WallpaperWatcher::aboutToDeleteFiles);
 	std::vector<qulonglong> failedIds = _imageList.deleteFilesFromDisk(batchIndexes, mode);
-	invokeCallback(&WallpaperWatcher::finishedDeletingFiles);
+	if (--_numDeletionsInProgress == 0)
+		invokeCallback(&WallpaperWatcher::finishedDeletingFiles);
 	return failedIds;
 }
 

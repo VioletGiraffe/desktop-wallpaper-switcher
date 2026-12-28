@@ -32,14 +32,13 @@ DISABLE_COMPILER_WARNINGS
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
-#include <thread>
-
 MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	QMainWindow(parent),
 	ui(new Ui::MainWindow),
 	_trayIcon(QApplication::style()->standardIcon(QStyle::SP_MediaStop), this),
 	_browserWindow(wpChanger),
 	_wpChanger(wpChanger),
+	_duplicateFileSearch(wpChanger),
 	_timeToSwitch(0)
 {
 	ui->setupUi(this);
@@ -128,10 +127,17 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	else
 		_statusBarMsgLabel.setText("Start by dragging and dropping images");
 
-	connect(this, SIGNAL(signalUpdateProgress(int,bool,QString)), SLOT(updateProgress(int,bool,QString)), Qt::QueuedConnection);
-
 	_progressBar.setVisible(false);
 	ui->statusBar->addWidget(&_progressBar);
+	connect(&_duplicateFileSearch, &DuplicateFileSearch::progress, this, &MainWindow::showDuplicateSearchProgress);
+	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<qulonglong>& extraCopies) {
+		_progressBar.setVisible(false);
+		// The selection may hold the first copy, which has to be left when the selected images are deleted
+		if (!extraCopies.empty())
+			ui->_imageList->clearSelection();
+		for (const qulonglong id : extraCopies)
+			selectImage(id);
+	});
 }
 
 MainWindow::~MainWindow()
@@ -303,7 +309,7 @@ bool MainWindow::event(QEvent * event)
 		QTimer::singleShot(0, this, SLOT(hide()));
 	}
 
-	return QWidget::event(event);
+	return QMainWindow::event(event);
 }
 
 void MainWindow::saveGeometryToSettings()
@@ -384,36 +390,7 @@ void MainWindow::selectDuplicateEntries()
 // Find and select duplicate files on disk
 void MainWindow::findDuplicateFiles()
 {
-	std::thread([this]() {
-		struct ImageContentsHash {
-			ImageContentsHash(qulonglong contentsHash_, qulonglong id_): contentsHash(contentsHash_), id(id_) {}
-			bool operator<(const ImageContentsHash& other) const {return contentsHash < other.contentsHash;}
-			bool operator==(const ImageContentsHash& other) const {return contentsHash == other.contentsHash;}
-
-			qulonglong contentsHash;
-			qulonglong id;
-		};
-
-		emit signalUpdateProgress(0, true, QString("Scanning files (0/%1)...").arg(_wpChanger.numImages()));
-		std::vector<ImageContentsHash> imageHashes;
-		for (size_t i = 0; i < _wpChanger.numImages(); ++i)
-			if (_wpChanger.imageExists(i))
-			{
-				imageHashes.emplace_back(ImageContentsHash(_wpChanger.image(i).contentsHash(), _wpChanger.image(i).id()));
-				emit signalUpdateProgress(static_cast<int>(100 * i / _wpChanger.numImages()), true, QString("Scanning files (%1/%2)...").arg(i).arg(_wpChanger.numImages()));
-			}
-
-			std::sort(imageHashes.begin(), imageHashes.end());
-
-			auto it = std::adjacent_find(imageHashes.begin(), imageHashes.end());
-			while(it != imageHashes.end())
-			{
-				selectImage(it->id);
-				it = std::adjacent_find(it+1, imageHashes.end());
-			}
-
-			emit signalUpdateProgress(100, false, QString());
-	}).detach();
+	_duplicateFileSearch.start();
 }
 
 void MainWindow::removeNonExistingEntries()
@@ -556,7 +533,9 @@ void MainWindow::openImageBrowser()
 
 void MainWindow::showImageListContextMenu(const QPoint& pos)
 {
-	if (ui->_imageList->selectedItems().isEmpty())
+	// Before the menu and the question open: the selection can change while they are open
+	const std::vector<qulonglong> imageIds = selectedImageIds();
+	if (imageIds.empty())
 		return;
 
 	const QPoint globalPos = ui->_imageList->viewport()->mapToGlobal(pos);
@@ -570,7 +549,7 @@ void MainWindow::showImageListContextMenu(const QPoint& pos)
 	if (selectedItem == moveToTrash)
 	{
 		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to move the selected image(s) to Trash?", QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
-			moveSelectedImagesToTrash();
+			moveImagesToTrashInteractive(_wpChanger, imageIds, this);
 	}
 	else if (selectedItem == view)
 	{
@@ -723,54 +702,30 @@ void MainWindow::keyPressEvent(QKeyEvent *e)
 	}
 }
 
-void MainWindow::updateProgress(int percent, bool show, QString text)
+void MainWindow::showDuplicateSearchProgress(size_t numFilesRead, size_t numFiles)
 {
-	_progressBar.setValue(percent);
-	_progressBar.setVisible(show);
-	_progressBar.setFormat(text + " %p%");
+	_progressBar.setValue(static_cast<int>(100 * numFilesRead / numFiles));
+	_progressBar.setFormat(QString("Scanning files (%1/%2)... %p%").arg(numFilesRead).arg(numFiles));
+	_progressBar.setVisible(true);
 }
 
 void MainWindow::selectImage(qulonglong id)
 {
-	for (int i = 0; i < ui->_imageList->topLevelItemCount(); ++i)
-		if (ui->_imageList->topLevelItem(i)->data(0, IdRole).toULongLong() == id)
-		{
-			ui->_imageList->topLevelItem(i)->setSelected(true);
-		}
+	if (const auto item = _imageListWidgetItems.find(id); item != _imageListWidgetItems.end())
+		item->second->setSelected(true);
 }
 
 void MainWindow::removeSelectedImages()
 {
-	QList<QTreeWidgetItem*> selected(ui->_imageList->selectedItems());
-	const qsizetype numSelected = selected.size();
-	if (numSelected <= 0)
-		return;
-
-	std::vector<qulonglong> idsToRemove;
-	for (int i = 0; i < numSelected; ++i)
-	{
-		const qulonglong id = selected[i]->data(0, IdRole).toULongLong();
-		idsToRemove.push_back(id);
-	}
-
-	_wpChanger.removeImages(idsToRemove);
+	_wpChanger.removeImages(selectedImageIds());
 }
 
-//Move the files of the selected images to Trash (and remove the images from the list if successful)
-void MainWindow::moveSelectedImagesToTrash()
+std::vector<qulonglong> MainWindow::selectedImageIds() const
 {
-	QList<QTreeWidgetItem*> selected = ui->_imageList->selectedItems();
-	const qsizetype numSelected = selected.size();
-	if (numSelected <= 0)
-		return;
-
-	std::vector<qulonglong> idsToRemove;
-	for (int i = 0; i < numSelected; ++i)
-	{
-		idsToRemove.push_back(selected[i]->data(0, IdRole).toULongLong());
-	}
-
-	moveImagesToTrashInteractive(_wpChanger, idsToRemove, this);
+	std::vector<qulonglong> imageIds;
+	for (const QTreeWidgetItem* item : ui->_imageList->selectedItems())
+		imageIds.push_back(item->data(0, IdRole).toULongLong());
+	return imageIds;
 }
 
 void MainWindow::updateWindowTitle()

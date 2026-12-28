@@ -136,7 +136,14 @@ qulonglong Image::contentsHash() const
 		return 0;
 	}
 
-	const QByteArray hash(QCryptographicHash::hash(imageFile.readAll(), QCryptographicHash::Md5));
+	QCryptographicHash hasher(QCryptographicHash::Md5);
+	if (!hasher.addData(&imageFile))
+	{
+		qDebug() << "Couldn't read file" << _filePath << ":" << imageFile.errorString();
+		return 0;
+	}
+
+	const QByteArray hash = hasher.result();
 	assert(hash.size() == 16);
 
 	return *(qulonglong*)(hash.data()) ^ *(qulonglong*)(hash.data()+8);

@@ -5,10 +5,16 @@
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
 #include <QDialogButtonBox>
+#include <QFile>
+#include <QKeyEvent>
+#include <QMenu>
 #include <QPushButton>
 #include <QSettings>
 #include <QSpinBox>
+#include <QStatusBar>
+#include <QStatusTipEvent>
 #include <QTimer>
+#include <QTreeWidget>
 RESTORE_COMPILER_WARNINGS
 
 static QStringList connectionWarnings;
@@ -48,6 +54,46 @@ TEST_CASE_METHOD(AppFixture, "The main window hides in the tray at the start and
 	window().show();
 	QCoreApplication::processEvents();
 	CHECK(window().isVisible());
+}
+
+TEST_CASE_METHOD(AppFixture, "The status bar shows status tips", "[window]")
+{
+	QStatusTipEvent event("A tip");
+	QCoreApplication::sendEvent(&window(), &event);
+	CHECK(window().statusBar()->currentMessage() == "A tip");
+}
+
+TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to Trash is open are not moved", "[window][deletion]")
+{
+	addImages({ "missing", "other" });
+	REQUIRE(QFile::remove(imagePath("missing")));
+	// Trash does not take an open file, so moving it by mistake would show another message box
+	QFile otherFile(imagePath("other"));
+	REQUIRE(otherFile.open(QIODevice::ReadOnly));
+
+	auto* rows = window().findChild<QTreeWidget*>("_imageList");
+	rows->clearSelection();
+	const auto missingRows = rows->findItems("missing.png", Qt::MatchExactly, FileNameColumn);
+	REQUIRE(missingRows.size() == 1);
+	missingRows.front()->setSelected(true);
+
+	// Chooses "Move to Trash" in the menu
+	QTimer::singleShot(0, &window(), [] {
+		auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+		CHECK(menu);
+		if (!menu)
+			return;
+		menu->setActiveAction(menu->actions().front());
+		QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+		QCoreApplication::sendEvent(menu, &enter);
+	});
+	dialogs.setCallbackDuringMessageBox([rows] { rows->selectAll(); });
+	dialogs.answer({ QMessageBox::Ok, QMessageBox::Ok });
+	QMetaObject::invokeMethod(&window(), "showImageListContextMenu", Q_ARG(QPoint, QPoint(5, 5)));
+
+	CHECK(rows->selectedItems().size() == 2);
+	CHECK(dialogs.takeNumMessageBoxes() == 2); // The question, and the message about the missing file
+	CHECK(listedImages() == QStringList{ "missing", "other" });
 }
 
 TEST_CASE_METHOD(AppFixture, "Exit without unsaved changes quits without a question", "[window][exit]")

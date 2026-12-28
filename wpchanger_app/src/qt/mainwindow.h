@@ -3,6 +3,7 @@
 
 #include "compiler/compiler_warnings_control.h"
 
+#include "duplicatefilesearch.h"
 #include "wallpaperchanger.h"
 #include "imagelist/qtimagelistitem.h"
 #include "thumbnailwidget/imagethumbnailwidget.h"
@@ -100,7 +101,7 @@ private slots:
 	void keyPressEvent(QKeyEvent * e);
 
 // Progress notifications
-	void updateProgress(int percent, bool show, QString text);
+	void showDuplicateSearchProgress(size_t numFilesRead, size_t numFiles);
 
 
 // Slots
@@ -124,8 +125,7 @@ private:
 
 	//Remove selected images from the list
 	void removeSelectedImages();
-	//Move the files of the selected images to Trash (and remove the images from the list if successful)
-	void moveSelectedImagesToTrash();
+	std::vector<qulonglong> selectedImageIds() const;
 
 	//Displays info for image at specified index
 	void displayImageInfo(size_t imageIndex);
@@ -147,11 +147,6 @@ private:
 
 	void updateWindowTitle();
 
-signals:
-	// To update UI from within worker threads
-	void signalUpdateProgress(int percent, bool show, QString text);
-
-
 private:
 	Ui::MainWindow              * ui;
 	QSystemTrayIcon               _trayIcon;
@@ -161,6 +156,7 @@ private:
 
 	std::vector<QtImageListItem>  _itemsList;
 	WallpaperChanger            & _wpChanger;
+	DuplicateFileSearch           _duplicateFileSearch;
 
 	QString                       _currentListFileName;
 	QLabel                        _statusBarMsgLabel;
