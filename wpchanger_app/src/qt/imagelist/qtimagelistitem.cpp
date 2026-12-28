@@ -43,7 +43,7 @@ QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* 
 	setText(FileSizeColumn, QString("%1").arg(img.params()._fileSize / 1024) + " KB");
 	setData(FileSizeColumn, Qt::UserRole, img.params()._fileSize / 1024);	// This wallpaper's file size
 
-	setText(DisplayModeColumn, displayModeName(img.stretchMode()));
+	setDisplayMode(img.stretchMode());
 
 	setText(FolderColumn, img.imageFileFolder());
 
@@ -87,4 +87,9 @@ bool QtImageListItem::operator<( const QTreeWidgetItem &other ) const
 void QtImageListItem::setCurrent( bool current /*= true*/ )
 {
 	setText(MarkerColumn, current ? currentWpMarkSymbol : QString());
+}
+
+void QtImageListItem::setDisplayMode(WPOPTIONS mode)
+{
+	setText(DisplayModeColumn, displayModeName(mode));
 }

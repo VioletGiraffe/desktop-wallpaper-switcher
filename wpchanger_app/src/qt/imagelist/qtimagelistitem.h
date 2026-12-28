@@ -33,6 +33,7 @@ public:
 	virtual bool operator<(const QTreeWidgetItem &other) const;
 
 	void setCurrent(bool current = true);
+	void setDisplayMode(WPOPTIONS mode);
 };
 
 #endif // IMAGELISTITEM_H

@@ -484,9 +484,14 @@ void MainWindow::displayModeChosen(int comboBoxIndex)
 {
 	const WPOPTIONS mode = WPOPTIONS(ui->_wpModeComboBox->itemData(comboBoxIndex).toInt());
 	for (const qulonglong id : selectedImageIds())
+	{
 		_wpChanger.setStretchMode(_wpChanger.indexByID(id), mode);
+		_imageListWidgetItems.at(id)->setDisplayMode(mode);
+	}
+	ui->_imageList->resizeColumnToContents(DisplayModeColumn);
 
-	updateImageList(true);
+	_discardConfirmed = false;
+	updateWindowTitle();
 }
 
 // Image browser requested

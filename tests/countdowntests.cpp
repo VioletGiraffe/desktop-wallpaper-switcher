@@ -84,6 +84,22 @@ TEST_CASE_METHOD(CountdownFixture, "A longer interval extends the running countd
 	checkSecondsLeft(changer().timeLeft(), 5000 - (3600 - 1234));
 }
 
+TEST_CASE_METHOD(CountdownFixture, "Another display mode for the current wallpaper is applied at once and does not restart the countdown", "[countdown][displaymode]")
+{
+	restartAppWith(3600, 1234);
+	takeSetAttempts();
+
+	changer().setStretchMode(indexOf("a"), FILL);
+	CHECK(takeSetAttempts() == QStringList{ "a" });
+	CHECK(lastDisplayMode() == FILL);
+	checkSecondsLeft(changer().timeLeft(), 1234);
+
+	// The same mode again, and another image
+	changer().setStretchMode(indexOf("a"), FILL);
+	changer().setStretchMode(indexOf("b"), TILED);
+	CHECK(takeSetAttempts().isEmpty());
+}
+
 TEST_CASE_METHOD(CountdownFixture, "Setting a wallpaper or starting to switch begins a full interval", "[countdown]")
 {
 	restartAppWith(3600, 1234);

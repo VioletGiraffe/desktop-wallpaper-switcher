@@ -91,6 +91,20 @@ TEST_CASE_METHOD(AppFixture, "List changes keep the place in the history", "[swi
 	CHECK(switchToNext(3) == QStringList{ "d", "e", "f" });
 }
 
+TEST_CASE_METHOD(AppFixture, "Another display mode for the current wallpaper keeps the place in the history", "[switching][displaymode]")
+{
+	addImages({ "a", "b", "c", "d" });
+	switchToNext(3);
+	changer().previousWallpaper();
+	REQUIRE(currentImage() == "b");
+
+	changer().setStretchMode(indexOf("b"), FILL);
+	CHECK(currentImage() == "b");
+	changer().previousWallpaper();
+	CHECK(currentImage() == "a");
+	CHECK(switchToNext(3) == QStringList{ "b", "c", "d" });
+}
+
 TEST_CASE_METHOD(AppFixture, "The main window's actions work right after the list has changed", "[switching]")
 {
 	addImages({ "a", "b" });

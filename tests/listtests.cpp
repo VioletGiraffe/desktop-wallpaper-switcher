@@ -156,6 +156,32 @@ TEST_CASE_METHOD(ListFixture, "The chosen display mode is shown and saved and us
 	CHECK(lastDisplayMode() == mode);
 }
 
+TEST_CASE_METHOD(ListFixture, "Choosing a display mode keeps the selection", "[list][displaymode]")
+{
+	addImages({ "a", "b", "c" });
+	auto* rows = window().findChild<QTreeWidget*>("_imageList");
+	const QList<QTreeWidgetItem*> selected{ rows->topLevelItem(0), rows->topLevelItem(2) };
+	rows->setCurrentItem(selected.front());
+	selected.back()->setSelected(true);
+	const QTreeWidgetItem* notSelected = rows->topLevelItem(1);
+
+	for (const auto& [mode, name] : { std::pair{ FILL, "Fill" }, std::pair{ TILED, "Tile" } })
+	{
+		chooseDisplayMode(mode);
+		for (const QTreeWidgetItem* row : selected)
+		{
+			CHECK(row->isSelected());
+			CHECK(row->text(DisplayModeColumn) == name);
+		}
+		CHECK(rows->currentItem() == selected.front());
+		CHECK_FALSE(notSelected->isSelected());
+		CHECK(notSelected->text(DisplayModeColumn) == "Fit");
+	}
+	CHECK(changer().image(0).stretchMode() == TILED);
+	CHECK(changer().image(1).stretchMode() == FIT);
+	CHECK(changer().image(2).stretchMode() == TILED);
+}
+
 TEST_CASE_METHOD(ListFixture, "Display modes in list files keep their numbers and unknown ones load as Fit", "[list][displaymode]")
 {
 	addImages({ "a" });

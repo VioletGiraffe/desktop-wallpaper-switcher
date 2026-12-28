@@ -162,7 +162,14 @@ bool WallpaperChanger::imageExists(size_t index) const
 
 void WallpaperChanger::setStretchMode(size_t idx, WPOPTIONS mode)
 {
+	if (image(idx).stretchMode() == mode)
+		return;
+
 	_imageList.setStretchMode(idx, mode);
+
+	// Not setWallpaper(): the countdown, the history and the switching order stay as they are
+	if (idx == currentWallpaper() && !setDesktopWallpaper(image(idx).imageFilePath(), mode))
+		qDebug() << "Failed to set wallpaper " << image(idx).imageFilePath();
 }
 
 bool WallpaperChanger::isListModified() const

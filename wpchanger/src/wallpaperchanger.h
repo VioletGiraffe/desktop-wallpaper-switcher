@@ -53,6 +53,7 @@ public:
 	// Returns true if image physically exists on disk
 	bool imageExists(size_t index) const;
 
+	// Takes effect on the desktop at once if the image is the current wallpaper
 	void setStretchMode(size_t idx, WPOPTIONS mode);
 
 	// Whether the list has changed since it was last saved or loaded
