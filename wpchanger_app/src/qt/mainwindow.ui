@@ -386,7 +386,6 @@
    <attribute name="toolBarBreak">
     <bool>false</bool>
    </attribute>
-   <addaction name="separator"/>
    <addaction name="actionPrevious_Wallpaper"/>
    <addaction name="actionNext_wallpaper"/>
    <addaction name="actionStop_Switching"/>

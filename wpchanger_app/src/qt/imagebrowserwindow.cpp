@@ -15,6 +15,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterStateGuard>
+#include <QPalette>
+#include <QPen>
 #include <QShortcut>
 #include <QShowEvent>
 #include <QStyle>
@@ -59,6 +61,15 @@ public:
 		// Keeps the area for the thumbnail, although there is no icon
 		tileOption.features |= QStyleOptionViewItem::HasDecoration;
 
+		const bool selected = tileOption.state & QStyle::State_Selected;
+		if (selected)
+		{
+			paintSelection(painter, tileOption);
+			tileOption.palette.setColor(QPalette::Text, tileOption.palette.color(QPalette::HighlightedText));
+		}
+		// The style only adds the text
+		tileOption.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver);
+
 		const QStyle* style = option.widget->style();
 		style->drawControl(QStyle::CE_ItemViewItem, &tileOption, painter, option.widget);
 		const QRect area = style->subElementRect(QStyle::SE_ItemViewItemDecoration, &tileOption, option.widget);
@@ -67,7 +78,7 @@ public:
 		const std::optional<QImage> thumbnail = _thumbnail(index.data(ImageIdRole).toULongLong());
 		if (!thumbnail)
 		{
-			painter->setPen(option.palette.color(QPalette::Text));
+			painter->setPen(tileOption.palette.color(QPalette::Text));
 			painter->drawText(area, Qt::AlignCenter, "Loading...");
 		}
 		else if (!thumbnail->isNull())
@@ -76,13 +87,22 @@ public:
 			const QPointF topLeft = snappedToDevicePixel(*painter, QRectF(area).center() - QPointF(size.width(), size.height()) / 2);
 			painter->drawImage(topLeft, *thumbnail);
 
-			// The Windows 11 style marks a selected tile only by a faint background
-			if (option.state & QStyle::State_Selected)
+			if (selected)
 			{
 				painter->setOpacity(0.3);
-				painter->fillRect(QRectF(topLeft, size), option.palette.color(QPalette::Active, QPalette::Highlight));
+				painter->fillRect(QRectF(topLeft, size), option.palette.color(QPalette::Accent));
 			}
 		}
+	}
+
+private:
+	static void paintSelection(QPainter* painter, const QStyleOptionViewItem& tile)
+	{
+		const QPainterStateGuard painterStateGuard(painter);
+		painter->setRenderHint(QPainter::Antialiasing);
+		painter->setPen(QPen(tile.palette.color(QPalette::Accent), 2));
+		painter->setBrush(tile.palette.color(QPalette::Highlight));
+		painter->drawRoundedRect(QRectF(tile.rect).adjusted(1, 1, -1, -1), 6, 6);
 	}
 
 private:

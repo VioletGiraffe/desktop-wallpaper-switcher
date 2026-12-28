@@ -21,6 +21,7 @@ DISABLE_COMPILER_WARNINGS
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
 #include <vector>
 
@@ -83,10 +84,13 @@ protected:
 
 	bool showsText(const QListWidgetItem* tile)
 	{
+		// Without its edges, which a thumbnail may not cover completely. What remains has a single color if there is no text.
 		const QImage area = paintedThumbnailArea(tile);
-		for (int y = 0; y < area.height(); ++y)
-			for (int x = 0; x < area.width(); ++x)
-				if (area.pixelColor(x, y).lightness() > 200) // The background and the images are darker
+		const QRect inner = area.rect().adjusted(4, 4, -4, -4);
+		const int backgroundLightness = area.pixelColor(inner.topLeft()).lightness();
+		for (int y = inner.top(); y <= inner.bottom(); ++y)
+			for (int x = inner.left(); x <= inner.right(); ++x)
+				if (std::abs(area.pixelColor(x, y).lightness() - backgroundLightness) > 80)
 					return true;
 		return false;
 	}

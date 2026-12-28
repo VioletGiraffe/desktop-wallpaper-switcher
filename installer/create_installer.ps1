@@ -14,7 +14,7 @@ if (Test-Path $binaries) { Remove-Item $binaries -Recurse -Force }
 New-Item -ItemType Directory $binaries | Out-Null
 Copy-Item (Join-Path $PSScriptRoot '..\bin\release\WallpaperSwitcher.exe') $binaries
 
-windeployqt --release --no-translations --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --skip-plugin-types networkinformation,tls (Join-Path $binaries 'WallpaperSwitcher.exe')
+windeployqt --release --no-translations --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --skip-plugin-types networkinformation,tls,styles (Join-Path $binaries 'WallpaperSwitcher.exe')
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
 & $iscc (Join-Path $PSScriptRoot 'setup.iss')

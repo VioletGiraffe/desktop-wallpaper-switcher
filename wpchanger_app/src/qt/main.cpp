@@ -7,6 +7,7 @@ DISABLE_COMPILER_WARNINGS
 RESTORE_COMPILER_WARNINGS
 
 #include "mainwindow.h"
+#include "theme.h"
 #include "wallpaperchanger.h"
 
 int main(int argc, char *argv[])
@@ -17,6 +18,7 @@ int main(int argc, char *argv[])
 	a.setOrganizationName("VGSoft");
 	a.setApplicationName("WPChanger");
 	a.setApplicationVersion(QT_STRINGIFY(WALLPAPER_SWITCHER_VERSION));
+	installTheme();
 
 	// Up to 1073 megapixels, or half of that with 16 bits per channel. The default of 256 MB rejects images over 67 megapixels.
 	QImageReader::setAllocationLimit(4096);

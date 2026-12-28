@@ -3,6 +3,7 @@
 #include "appdialogs/reportbugdialog.h"
 
 #include "imagedeletion.h"
+#include "imagelist/imagelistdelegate.h"
 #include "imagelist/qtimagelistitem.h"
 #include "settingsdialog.h"
 #include "settings.h"
@@ -77,11 +78,14 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(&_trayIcon, &QSystemTrayIcon::activated, this, &MainWindow::trayIconActivated);
 
 
+	ui->_imageList->setItemDelegate(new ImageListDelegate(this));
+	ui->_imageList->viewport()->setAttribute(Qt::WA_Hover); // Not every platform enables it
 	ui->_imageList->sortByColumn(FileNameColumn, Qt::AscendingOrder);
 	fitColumnsToSampleRow(ui->_imageList); // The stored widths replace these when the window is first shown
 
 	ui->statusBar->addWidget(&_statusBarMsgLabel);
 
+	_statusBarTimeToSwitchLabel.setObjectName("timeToSwitchLabel"); // For the stylesheet
 	_statusBarTimeToSwitchLabel.setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 	_statusBarTimeToSwitchLabel.setToolTip("Time until next switch");
 	ui->statusBar->addWidget(&_statusBarTimeToSwitchLabel);
@@ -208,13 +212,7 @@ void MainWindow::updateImageList(bool totalUpdate)
 		{
 			QtImageListItem * item =  new QtImageListItem(_wpChanger.image(i), _wpChanger.currentWallpaper() == i);
 			if (!_wpChanger.imageExists(i))
-			{
-				for (int coulmn = 0; coulmn < ui->_imageList->columnCount(); ++coulmn)
-				{
-					item->setBackground(coulmn, QColor(Qt::red));
-					item->setForeground(coulmn, QColor(Qt::white));
-				}
-			}
+				item->setFileMissing();
 
 			newImageListWidgetItems[id] = item;
 			ui->_imageList->addTopLevelItem(item);

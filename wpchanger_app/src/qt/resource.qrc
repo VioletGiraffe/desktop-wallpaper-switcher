@@ -8,4 +8,9 @@
         <file>resources/stop.png</file>
         <file>resources/trash.png</file>
     </qresource>
+    <qresource prefix="/theme">
+        <file alias="arrow-down.svg">resources/theme/arrow-down.svg</file>
+        <file alias="arrow-up.svg">resources/theme/arrow-up.svg</file>
+        <file alias="check.svg">resources/theme/check.svg</file>
+    </qresource>
 </RCC>

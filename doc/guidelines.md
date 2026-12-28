@@ -12,6 +12,8 @@ For new and changed code. Some older code does not follow them yet. The rules on
 - **Qt includes** go between `DISABLE_COMPILER_WARNINGS` and `RESTORE_COMPILER_WARNINGS`.
 - **Headers** start with `#pragma once`.
 - **Windows-only code** belongs in `desktopwallpaper.cpp`. Everything else has to work on macOS and Linux too.
+- **Colours** in code come from the widget's palette at the time of painting, never from a constant or a stored value: the theme can change
+  while the windows are open. The values are in `theme.cpp`.
 - Known Qt pitfalls: [images](../qtutils/docs/qt-image-quirks.md), [icons](../qtutils/docs/qt-icon-quirks.md),
   [styling](../qtutils/docs/qt-styling-quirks.md).
 

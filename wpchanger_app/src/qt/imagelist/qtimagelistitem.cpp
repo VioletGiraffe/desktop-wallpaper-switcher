@@ -27,8 +27,7 @@ QString displayModeName(WPOPTIONS mode)
 
 QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* = false*/)
 {
-	if (currentlySetWallpaper)
-		setText(MarkerColumn, currentWpMarkSymbol);
+	setCurrent(currentlySetWallpaper);
 
 	const qulonglong id = img.id();
 
@@ -63,10 +62,20 @@ bool QtImageListItem::operator<( const QTreeWidgetItem &other ) const
 
 void QtImageListItem::setCurrent( bool current /*= true*/ )
 {
+	if (data(0, CurrentWallpaperRole).toBool() == current)
+		return;
+
+	setData(0, CurrentWallpaperRole, current);
 	setText(MarkerColumn, current ? currentWpMarkSymbol : QString());
+	emitDataChanged(); // For all columns: the whole row changes its color
 }
 
 void QtImageListItem::setDisplayMode(WPOPTIONS mode)
 {
 	setText(DisplayModeColumn, displayModeName(mode));
+}
+
+void QtImageListItem::setFileMissing()
+{
+	setData(0, FileMissingRole, true);
 }

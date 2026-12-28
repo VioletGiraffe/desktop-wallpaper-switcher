@@ -9,7 +9,12 @@ DISABLE_COMPILER_WARNINGS
 #include <QTreeWidgetItem>
 RESTORE_COMPILER_WARNINGS
 
-const int IdRole = Qt::UserRole + 1;
+// Data of a whole row, stored in column 0
+enum {
+	IdRole = Qt::UserRole + 1,
+	CurrentWallpaperRole, // bool
+	FileMissingRole // bool
+};
 
 // Columns
 enum {
@@ -34,6 +39,7 @@ public:
 
 	void setCurrent(bool current = true);
 	void setDisplayMode(WPOPTIONS mode);
+	void setFileMissing();
 };
 
 #endif // IMAGELISTITEM_H

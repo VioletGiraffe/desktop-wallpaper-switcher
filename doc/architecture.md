@@ -32,6 +32,15 @@ are untested since the move to Qt 6.12.
 `WallpaperChanger` reports to the windows and `DuplicateFileSearch` through the `WallpaperWatcher` interface (`CallbackCaller` in cpp-template-utils). A subscriber
 must unsubscribe before it is destroyed.
 
+## Look
+
+The app looks the same on every platform: Qt's Fusion style with the colours and the stylesheet in `theme.cpp`, light or dark as the
+system is. `installTheme()` applies them, and again whenever the system's setting changes. In a high contrast mode the system's own colours
+are used, without the stylesheet.
+
+The rows of the image list and the tiles of the image browser are painted by delegates (`ImageListDelegate`, `TileDelegate`), not by the
+stylesheet.
+
 ## Images
 
 Refer to an image by its id, not its index, wherever the list can change in between: while a dialog is open or in a queued call.

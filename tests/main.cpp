@@ -1,6 +1,7 @@
 #include "3rdparty/catch2/catch_runner.h"
 #include "assert/advanced_assert.h"
 #include "compiler/compiler_warnings_control.h"
+#include "theme.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
@@ -23,6 +24,7 @@ int main(int argc, char* argv[])
 
 	QApplication app(argc, argv);
 	// Same as in the app's main()
+	installTheme();
 	QApplication::setQuitOnLastWindowClosed(false);
 
 	// The app's settings on this computer stay untouched
