@@ -393,7 +393,7 @@ void MainWindow::deleteCurrentAndSwitchToNext()
 //Request to show "About" window
 void MainWindow::onActionAboutTriggered()
 {
-	CAboutDialog(this).exec();
+	CAboutDialog(QApplication::applicationVersion(), this).exec();
 }
 
 //Triggers a dialog window to add images to a list

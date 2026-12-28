@@ -7,6 +7,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QDialogButtonBox>
 #include <QFile>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMenu>
 #include <QPushButton>
 #include <QSettings>
@@ -187,6 +188,27 @@ TEST_CASE_METHOD(AppFixture, "Exit while the question about unsaved changes is o
 	}
 	CHECK(dialogs.takeNumMessageBoxes() == 1);
 	CHECK(listedImages() == QStringList{ "a", "b" });
+}
+
+TEST_CASE_METHOD(AppFixture, "The About dialog shows the app's version", "[window]")
+{
+	const QString previousVersion = QApplication::applicationVersion();
+	QApplication::setApplicationVersion("12.34.56");
+
+	QStringList texts;
+	QTimer::singleShot(0, &window(), [&texts] {
+		QWidget* dialog = QApplication::activeModalWidget();
+		CHECK(dialog);
+		if (!dialog)
+			return;
+		for (const QLabel* label : dialog->findChildren<QLabel*>())
+			texts.push_back(label->text());
+		dialog->close();
+	});
+	action("action_About")->trigger();
+	QApplication::setApplicationVersion(previousVersion);
+
+	CHECK(texts.join('\n').contains("Version 12.34.56 "));
 }
 
 TEST_CASE_METHOD(AppFixture, "The Settings dialog saves on OK only", "[settings]")

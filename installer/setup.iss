@@ -1,7 +1,12 @@
-#define AppVerStr GetVersionNumbersString("binaries/WallpaperSwitcher.exe")
+#define ExeVersion GetVersionNumbersString("binaries/WallpaperSwitcher.exe")
+; Without the fourth number, which is always 0
+#define AppVerStr Copy(ExeVersion, 1, RPos(".", ExeVersion) - 1)
 
 [Setup]
 AppVerName=Wallpaper Switcher {#AppVerStr}
+AppVersion={#AppVerStr}
+; The version of the installer file itself, which does not default to AppVersion
+VersionInfoVersion={#AppVerStr}
 AppName=Wallpaper Switcher
 AppId=WallpaperSwitcher
 DefaultDirName={autopf}\Wallpaper Switcher

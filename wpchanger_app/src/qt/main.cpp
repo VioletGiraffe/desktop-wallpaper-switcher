@@ -13,6 +13,7 @@ int main(int argc, char *argv[])
 	QApplication a(argc, argv);
 	a.setOrganizationName("VGSoft");
 	a.setApplicationName("WPChanger");
+	a.setApplicationVersion(QT_STRINGIFY(WALLPAPER_SWITCHER_VERSION));
 
 	// No limit: the default of 256 MB rejects images over 67 megapixels
 	QImageReader::setAllocationLimit(0);

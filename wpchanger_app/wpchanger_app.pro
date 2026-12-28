@@ -1,6 +1,15 @@
 TEMPLATE = app
 TARGET   = WallpaperSwitcher
 
+# The only place that states the version: the executable's properties, the installer and the About dialog take it from here
+VERSION  = 2.0.0
+DEFINES += WALLPAPER_SWITCHER_VERSION=$$VERSION
+
+QMAKE_TARGET_PRODUCT     = Wallpaper Switcher
+QMAKE_TARGET_DESCRIPTION = Wallpaper Switcher
+QMAKE_TARGET_COMPANY     = VioletGiraffe
+QMAKE_TARGET_COPYRIGHT   = VioletGiraffe
+
 QT = core gui widgets
 linux*: QT += dbus # qtutils' utils/filemanager.cpp
 
