@@ -14,3 +14,8 @@ INCLUDEPATH += \
 
 HEADERS += $$files(src/*.h)
 SOURCES += $$files(src/*.cpp)
+
+mac* {
+	SOURCES -= src/desktopwallpaper.cpp
+	OBJECTIVE_SOURCES += src/desktopwallpaper_mac.mm
+}

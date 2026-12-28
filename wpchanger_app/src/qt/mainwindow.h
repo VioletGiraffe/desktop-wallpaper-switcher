@@ -36,7 +36,7 @@ public:
 	~MainWindow();
 
 protected:
-	virtual bool event(QEvent * event);
+	bool event(QEvent* event) override;
 	bool eventFilter(QObject* watched, QEvent* event) override;
 	void closeEvent(QCloseEvent* event) override;
 
@@ -99,7 +99,7 @@ private slots:
 	void exitApp();
 
 // Key pressed
-	void keyPressEvent(QKeyEvent * e);
+	void keyPressEvent(QKeyEvent* e) override;
 
 // Progress notifications
 	void showDuplicateSearchProgress(size_t numFilesRead, size_t numFiles);

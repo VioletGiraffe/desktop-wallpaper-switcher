@@ -216,6 +216,9 @@ TEST_CASE_METHOD(ListFixture, "The chosen display mode is shown and saved and us
 		{ CENTERED, "Center" }, { FIT, "Fit" }, { FILL, "Fill" }, { STRETCHED, "Stretch" }, { TILED, "Tile" }
 	}));
 	CAPTURE(name);
+	if (displayModeOnThisSystem(mode) != mode)
+		return; // Cannot be chosen, see the next test
+
 	auto* rows = window().findChild<QTreeWidget*>("_imageList");
 	const auto rowOf = [rows](const QString& image) { return rows->findItems(image + ".png", Qt::MatchExactly, FileNameColumn).value(0); };
 
@@ -238,6 +241,28 @@ TEST_CASE_METHOD(ListFixture, "The chosen display mode is shown and saved and us
 	CHECK(lastDisplayMode() == mode);
 }
 
+TEST_CASE_METHOD(ListFixture, "Tile is shown as Center on macOS and stays Tile in the list", "[list][displaymode]")
+{
+#ifdef Q_OS_MACOS
+	const QString shownName = "Center";
+#else
+	const QString shownName = "Tile";
+#endif
+	addImages({ "a" }); // Creates the file
+	writeFile("list.wil", Header + R"({"path":")" + imagePath("a").toUtf8() + R"(","mode":"tile"})");
+	REQUIRE(changer().loadList(path("list.wil")));
+
+	auto* rows = window().findChild<QTreeWidget*>("_imageList");
+	rows->setCurrentItem(rows->topLevelItem(0));
+	CHECK(rows->topLevelItem(0)->text(DisplayModeColumn) == shownName);
+	const auto* comboBox = window().findChild<QComboBox*>("_wpModeComboBox");
+	CHECK(comboBox->currentText() == shownName);
+	CHECK((comboBox->findText("Tile") >= 0) == (shownName == "Tile"));
+
+	REQUIRE(changer().saveList(path("list.wil")));
+	CHECK(readFile("list.wil").contains(R"("mode":"tile")"));
+}
+
 TEST_CASE_METHOD(ListFixture, "Choosing a display mode keeps the selection", "[list][displaymode]")
 {
 	addImages({ "a", "b", "c" });
@@ -247,7 +272,7 @@ TEST_CASE_METHOD(ListFixture, "Choosing a display mode keeps the selection", "[l
 	selected.back()->setSelected(true);
 	const QTreeWidgetItem* notSelected = rows->topLevelItem(1);
 
-	for (const auto& [mode, name] : { std::pair{ FILL, "Fill" }, std::pair{ TILED, "Tile" } })
+	for (const auto& [mode, name] : { std::pair{ FILL, "Fill" }, std::pair{ STRETCHED, "Stretch" } })
 	{
 		chooseDisplayMode(mode);
 		for (const QTreeWidgetItem* row : selected)
@@ -259,9 +284,9 @@ TEST_CASE_METHOD(ListFixture, "Choosing a display mode keeps the selection", "[l
 		CHECK_FALSE(notSelected->isSelected());
 		CHECK(notSelected->text(DisplayModeColumn) == "Fit");
 	}
-	CHECK(imageAt(0).stretchMode() == TILED);
+	CHECK(imageAt(0).stretchMode() == STRETCHED);
 	CHECK(imageAt(1).stretchMode() == FIT);
-	CHECK(imageAt(2).stretchMode() == TILED);
+	CHECK(imageAt(2).stretchMode() == STRETCHED);
 }
 
 TEST_CASE_METHOD(ListFixture, "Display modes in list files of version 1 keep their numbers and unknown ones load as Fit", "[list][displaymode]")

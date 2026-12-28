@@ -1,12 +1,14 @@
-#include "filereadablebywindows.h"
+#include "filereadablebysystem.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QColorSpace>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QImage>
 #include <QImageReader>
 #include <QRgb>
+#include <QScreen>
 #include <QStringList>
 RESTORE_COMPILER_WARNINGS
 
@@ -19,7 +21,7 @@ static QSize scaledSizeOfCopy(QSize imageSize, bool isSvg, QSize screenSize, WPO
 {
 	static constexpr int MaxSide = 30'000; // The limit of JPEG is 65500
 	const bool isTooLarge = imageSize.width() > MaxSide || imageSize.height() > MaxSide;
-	// Windows would enlarge the pixels of a small SVG in all modes except these two, which show images at their own size
+	// The system would enlarge the pixels of a small SVG in all modes except these two, which show images at their own size
 	const bool isBlurryAtOwnSize = isSvg && displayMode != CENTERED && displayMode != TILED;
 	if (imageSize.isEmpty() || (!isTooLarge && !isBlurryAtOwnSize))
 		return {};
@@ -48,10 +50,22 @@ static QImage opaqueRgbImage(QImage image)
 	return image;
 }
 
-QString fileReadableByWindows(const QString& imagePath, const QString& copyPath, QSize screenSize, WPOPTIONS displayMode)
+QSize sizeCoveringEveryScreen()
 {
+	QSize size(1920, 1080); // There may be no screen while the monitors are off
+	for (const QScreen* screen : QGuiApplication::screens())
+		size = size.expandedTo(screen->size() * screen->devicePixelRatio());
+	return size;
+}
+
+QString fileReadableBySystem(const QString& imagePath, const QString& copyPath, QSize screenSize, WPOPTIONS displayMode)
+{
+#ifdef Q_OS_MACOS
+	static const QStringList readableFormats{ "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "tif", "tiff" };
+#else
 	// Not WebP: without the optional WebP Image Extensions, setting such a wallpaper returns success but shows no picture
 	static const QStringList readableFormats{ "bmp", "gif", "jfif", "jpeg", "jpg", "png", "tif", "tiff" };
+#endif
 	const QString format = QString::fromLatin1(QImageReader::imageFormat(imagePath));
 	// The contents too: a file may have another format than its extension says, for example a downloaded .jpg that is a WebP
 	if (readableFormats.contains(QFileInfo(imagePath).suffix(), Qt::CaseInsensitive) && readableFormats.contains(format))

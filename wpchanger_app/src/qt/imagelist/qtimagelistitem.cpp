@@ -75,7 +75,7 @@ void QtImageListItem::setCurrent(bool current)
 
 void QtImageListItem::setDisplayMode(WPOPTIONS mode)
 {
-	setText(DisplayModeColumn, displayModeName(mode));
+	setText(DisplayModeColumn, displayModeName(displayModeOnThisSystem(mode)));
 }
 
 void QtImageListItem::setFileMissing()

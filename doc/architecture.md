@@ -13,7 +13,7 @@ For developers. See also [guidelines.md](guidelines.md), [build.md](build.md) an
 | `tests/` | Catch2 v2 tests |
 | `qtutils/`, `cpputils/`, `cpp-template-utils/` | Shared libraries, submodules |
 
-The code is kept portable: only `setDesktopWallpaper()` has no implementation outside Windows, and always fails there. CI builds and
+The code is kept portable: only `setDesktopWallpaper()` has no implementation on Linux, and always fails there. CI builds and
 tests the app on Windows and macOS. The Linux build is untested since the move to Qt 6.12.
 
 ## Main classes
@@ -74,5 +74,9 @@ because Windows neither moves nor deletes an open file. New code that opens imag
   - Damaged lines are skipped and reported.
   - Version 1, a binary format, is loaded but no longer written. Its files fix the values of `WPOPTIONS`.
 - **`Wallpaper.jpg`**, in the app's local data folder: a copy of the current wallpaper, if Windows may be unable to read its format
-  (`fileReadableByWindows()`). Windows does not report this: without the optional WebP Image Extensions, setting a WebP file returns
+  (`fileReadableBySystem()`). Windows does not report this: without the optional WebP Image Extensions, setting a WebP file returns
   success and leaves the desktop without a picture.
+  - On macOS the name is `Wallpaper <time>` with the extension of the image: macOS does not reliably show a new picture under the path of the
+    current wallpaper. An image that is set again while it is the wallpaper is copied for the same reason. Setting a wallpaper deletes the
+    earlier copies.
+- **Tile on macOS:** the system cannot tile, so `displayModeOnThisSystem()` shows and uses Center instead. The list keeps `tile`.

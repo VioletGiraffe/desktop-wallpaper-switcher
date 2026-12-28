@@ -26,14 +26,15 @@ up on the next qmake run, which the scripts always do.
 
 ## Tests
 
-- The tests define their own `setDesktopWallpaper()`, so they cannot change the wallpaper. This only links while `desktopwallpaper.cpp`
-  defines nothing else that is used elsewhere.
+- The tests define their own `setDesktopWallpaper()`, so they cannot change the wallpaper. This only links while the
+  `desktopwallpaper` source of the platform defines nothing else that is used elsewhere.
 - Windows and dialogs are offscreen, and settings go to a temporary folder.
 - On Windows, `run_tests` runs the tests in two processes at the same time, unless it gets `-NoSplit` or Catch2 arguments. Tests must therefore not
   share anything outside their own temporary folders.
 - Each test case gets a fresh app from `AppFixture`. Its `DialogAnswers` closes every message box and file dialog; a message box that the
   test did not expect fails it.
-- Not covered: the Windows calls that set the wallpaper, `main()`, how the system shows the tray icon, and the installer.
+- Not covered: the system calls that set the wallpaper, `main()`, how the system shows the tray icon, and the installer. On macOS, CI starts the
+  packed app and checks that it switches wallpapers.
 
 ## App icon
 

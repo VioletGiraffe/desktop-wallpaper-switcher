@@ -21,6 +21,16 @@ enum WPOPTIONS : int {
 // In the order in which the user sees them
 inline constexpr WPOPTIONS AllDisplayModes[] = { CENTERED, FIT, FILL, STRETCHED, TILED };
 
+// The mode that is shown and used in place of the given one. The same mode, unless the system does not have it.
+constexpr WPOPTIONS displayModeOnThisSystem(WPOPTIONS mode)
+{
+#ifdef __APPLE__
+	return mode == TILED ? CENTERED : mode;
+#else
+	return mode;
+#endif
+}
+
 struct ImgParams
 {
 	bool operator== (const ImgParams& other) const = default;

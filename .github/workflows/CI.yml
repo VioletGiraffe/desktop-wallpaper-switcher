@@ -86,20 +86,40 @@ jobs:
     - name: Create the DMG
       run: installer/create_dmg.sh "$QT_ROOT_DIR"
 
-    - name: Start the app
-      timeout-minutes: 1
-      # Without the variables that point to the Qt kit: the libraries have to come from the app's bundle. kill fails if the app has already ended.
-      run: |
-        env -i HOME="$HOME" bin/release/WallpaperSwitcher.app/Contents/MacOS/WallpaperSwitcher &
-        app=$!
-        sleep 5
-        kill "$app"
-
     - name: Upload the DMG
       uses: actions/upload-artifact@v7
       with:
         path: WallpaperSwitcher.dmg
         archive: false
+
+    # The tests cannot do this: they replace the function that sets the wallpaper
+    - name: Switch wallpapers with the packed app
+      timeout-minutes: 3
+      run: |
+        images="$RUNNER_TEMP/images"
+        mkdir "$images"
+        sips -s format png wpchanger_app/src/qt/resources/app-icon.icns --out "$images/a.png"
+        cp wpchanger_app/src/qt/resources/app-icon.svg "$images/b.svg"
+        echo '{"format":"image list","version":2}' > "$images/list.wil"
+        for image in a.png a.png b.svg; do echo "{\"path\":\"$images/$image\"}" >> "$images/list.wil"; done
+        defaults write com.vgsoft.WPChanger ActiveImageList -string "$images/list.wil"
+        defaults write com.vgsoft.WPChanger Interval -int 2
+        defaults write com.vgsoft.WPChanger Randomize -bool false
+
+        echo 'import AppKit; print(NSWorkspace.shared.desktopImageURL(for: NSScreen.screens[0])!.path)' > "$RUNNER_TEMP/wallpaper.swift"
+        swiftc -o "$RUNNER_TEMP/wallpaper" "$RUNNER_TEMP/wallpaper.swift"
+
+        # Without the variables that point to the Qt kit: the libraries have to come from the app's bundle
+        env -i HOME="$HOME" bin/release/WallpaperSwitcher.app/Contents/MacOS/WallpaperSwitcher &
+        app=$!
+        for i in $(seq 30); do sleep 0.5; "$RUNNER_TEMP/wallpaper"; done | uniq | tee "$RUNNER_TEMP/wallpapers.txt"
+        kill "$app" # Fails if the app has already ended
+        ls -l "$HOME/Library/Application Support/VGSoft/WPChanger" || true # Shows the copies, in case a check below fails
+
+        # The image itself, its copy for the second time in a row, and the copy of the SVG in another format
+        grep '/a\.png$' "$RUNNER_TEMP/wallpapers.txt"
+        grep '/Wallpaper [0-9]*\.png$' "$RUNNER_TEMP/wallpapers.txt"
+        grep '/Wallpaper [0-9]*\.jpg$' "$RUNNER_TEMP/wallpapers.txt"
 
   create-release:
     name: Create release

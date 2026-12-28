@@ -147,7 +147,8 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(ui->actionSave_Image_List_As, &QAction::triggered, this, &MainWindow::saveImageListAs);
 	connect(ui->actionLoad_Image_List, &QAction::triggered, this, &MainWindow::loadImageList);
 	for (const WPOPTIONS mode : AllDisplayModes)
-		ui->_wpModeComboBox->addItem(displayModeName(mode), int(mode));
+		if (displayModeOnThisSystem(mode) == mode)
+			ui->_wpModeComboBox->addItem(displayModeName(mode), int(mode));
 	connect(ui->_wpModeComboBox, &QComboBox::activated, this, &MainWindow::displayModeChosen);
 	connect(ui->actionBrowser, &QAction::triggered, this, &MainWindow::openImageBrowser);
 	connect(ui->actionSettings, &QAction::triggered, this, &MainWindow::openSettings);
@@ -634,7 +635,7 @@ void MainWindow::displayImageInfo(const Image& img)
 	ui->_filePathIndicator->setText(img.imageFileFolder());
 	ui->_imageDimensionsIndicatorLabel->setText(QString("%1x%2").arg(img.params()._width).arg(img.params()._height));
 	ui->_imageSizeIndicatorLabel->setText(QString("%1 KB").arg(img.params()._fileSize / 1024));
-	ui->_wpModeComboBox->setCurrentIndex(ui->_wpModeComboBox->findData(int(img.stretchMode())));
+	ui->_wpModeComboBox->setCurrentIndex(ui->_wpModeComboBox->findData(int(displayModeOnThisSystem(img.stretchMode()))));
 	ui->_wpModeComboBox->setEnabled(true);
 }
 

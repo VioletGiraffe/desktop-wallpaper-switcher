@@ -11,8 +11,8 @@ For new and changed code. Some older code does not follow them yet. The rules on
 - **Connections:** `&Class::signal`, not `SIGNAL()` and `SLOT()`: the compiler then checks them.
 - **Qt includes** go between `DISABLE_COMPILER_WARNINGS` and `RESTORE_COMPILER_WARNINGS`.
 - **Headers** start with `#pragma once`.
-- **The system calls that set the wallpaper** are in `desktopwallpaper.cpp`, and nowhere else. The rest of the code has to build and work on macOS and
-  Linux too; a small condition for one platform is fine where it is needed.
+- **The system calls that set the wallpaper** are in `desktopwallpaper.cpp` and `desktopwallpaper_mac.mm`, and nowhere else. The rest of the code has to
+  build and work on macOS and Linux too; a small condition for one platform is fine where it is needed.
 - **Colours** in code come from the widget's palette at the time of painting, never from a constant or a stored value: the theme can change
   while the windows are open. The values are in `theme.cpp`.
 - Known Qt pitfalls: [images](../qtutils/docs/qt-image-quirks.md), [icons](../qtutils/docs/qt-icon-quirks.md),

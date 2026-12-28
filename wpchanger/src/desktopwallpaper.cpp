@@ -1,14 +1,11 @@
 #include "desktopwallpaper.h"
-#include "filereadablebywindows.h"
+#include "filereadablebysystem.h"
 
 #ifdef _WIN32
 
 DISABLE_COMPILER_WARNINGS
 #include <QDir>
-#include <QGuiApplication>
-#include <QScreen>
 #include <QSettings>
-#include <QSize>
 #include <QStandardPaths>
 RESTORE_COMPILER_WARNINGS
 
@@ -32,20 +29,11 @@ static QString wallpaperStyle(WPOPTIONS displayMode)
 	return "6";
 }
 
-// In pixels, enough for every screen: they all show the same wallpaper
-static QSize sizeCoveringEveryScreen()
-{
-	QSize size(1920, 1080); // There may be no screen while the monitors are off
-	for (const QScreen* screen : QGuiApplication::screens())
-		size = size.expandedTo(screen->size() * screen->devicePixelRatio());
-	return size;
-}
-
 bool setDesktopWallpaper(const QString& imagePath, WPOPTIONS displayMode)
 {
 	// Not a temporary file: Windows may read it again later
 	const QString copyPath = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath("Wallpaper.jpg");
-	const QString filePath = fileReadableByWindows(imagePath, copyPath, sizeCoveringEveryScreen(), displayMode);
+	const QString filePath = fileReadableBySystem(imagePath, copyPath, sizeCoveringEveryScreen(), displayMode);
 	if (filePath.isEmpty())
 		return false;
 

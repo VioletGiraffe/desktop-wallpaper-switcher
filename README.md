@@ -20,4 +20,4 @@ Only Windows version is available for now (64-bit Windows 10 and 11).
 **<a href="https://github.com/VioletGiraffe/desktop-wallpaper-switcher/releases/latest">Get the latest release for Windows</a>**
 
 ### Note
-There's no implementation for setting the wallpaper on Mac and Linux yet, the rest (UI and cycling logic) should work.
+There's no implementation for setting the wallpaper on Linux yet, the rest (UI and cycling logic) should work.
