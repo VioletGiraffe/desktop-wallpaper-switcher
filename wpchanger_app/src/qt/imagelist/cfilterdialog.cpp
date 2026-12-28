@@ -14,7 +14,7 @@ CFilterDialog::CFilterDialog(QWidget *parent) :
 
 	connect(ui->_lineEdit, &QLineEdit::textEdited, this, &CFilterDialog::filterTextChanged);
 
-	new QShortcut(QKeySequence("Esc"), this, SLOT(close()), SLOT(close()), Qt::WidgetWithChildrenShortcut);
+	new QShortcut(QKeySequence("Esc"), this, this, &CFilterDialog::close, &CFilterDialog::close, Qt::WidgetWithChildrenShortcut);
 }
 
 CFilterDialog::~CFilterDialog()
@@ -26,8 +26,8 @@ void CFilterDialog::display()
 {
 	setGeometry(QRect(QPoint(1, 1), size()));
 	show();
-	QTimer::singleShot(0, ui->_lineEdit, SLOT(setFocus()));
-	QTimer::singleShot(0, ui->_lineEdit, SLOT(selectAll()));
+	QTimer::singleShot(0, ui->_lineEdit, qOverload<>(&QLineEdit::setFocus));
+	QTimer::singleShot(0, ui->_lineEdit, &QLineEdit::selectAll);
 	emit filterTextChanged(ui->_lineEdit->text());
 }
 

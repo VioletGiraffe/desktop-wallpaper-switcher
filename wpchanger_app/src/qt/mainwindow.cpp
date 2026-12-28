@@ -49,7 +49,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 
 	_trayIcon.setParent(this);
 	_trayIcon.show();
-	connect(&_trayIcon, SIGNAL(activated(QSystemTrayIcon::ActivationReason)), this, SLOT(trayIconActivated(QSystemTrayIcon::ActivationReason)));
+	connect(&_trayIcon, &QSystemTrayIcon::activated, this, &MainWindow::trayIconActivated);
 
 
 	ui->_imageList->sortByColumn(FileNameColumn, Qt::AscendingOrder);
@@ -63,23 +63,23 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 
 	ui->statusBar->addWidget(&_statusBarNumImages);
 
-	connect(ui->actionAdd_Images,SIGNAL(triggered()), SLOT(onAddImagesTriggered()));
-	connect(ui->_imageList, SIGNAL(currentItemChanged(QTreeWidgetItem*,QTreeWidgetItem*)), SLOT(onImgSelected(QTreeWidgetItem*,QTreeWidgetItem*)));
-	connect(ui->_imageList, SIGNAL(doubleClicked(QModelIndex)), SLOT(onWPDblClick(QModelIndex)));
-	connect(ui->actionSave_Image_List, SIGNAL(triggered()), SLOT(saveImageList()));
-	connect(ui->actionSave_Image_List_As, SIGNAL(triggered()), SLOT(saveImageListAs()));
-	connect(ui->actionLoad_Image_List, SIGNAL(triggered()), SLOT(loadImageList()));
+	connect(ui->actionAdd_Images, &QAction::triggered, this, &MainWindow::onAddImagesTriggered);
+	connect(ui->_imageList, &QTreeWidget::currentItemChanged, this, &MainWindow::onImgSelected);
+	connect(ui->_imageList, &QTreeWidget::doubleClicked, this, &MainWindow::onWPDblClick);
+	connect(ui->actionSave_Image_List, &QAction::triggered, this, &MainWindow::saveImageList);
+	connect(ui->actionSave_Image_List_As, &QAction::triggered, this, &MainWindow::saveImageListAs);
+	connect(ui->actionLoad_Image_List, &QAction::triggered, this, &MainWindow::loadImageList);
 	for (const WPOPTIONS mode : AllDisplayModes)
 		ui->_wpModeComboBox->addItem(displayModeName(mode), int(mode));
 	connect(ui->_wpModeComboBox, &QComboBox::activated, this, &MainWindow::displayModeChosen);
-	connect(ui->actionBrowser, SIGNAL(triggered()), SLOT(openImageBrowser()));
-	connect(ui->actionSettings, SIGNAL(triggered()), SLOT(openSettings()));
-	connect(ui->actionSearch_images_by_file_name, SIGNAL(triggered()), SLOT(search()));
-	connect(ui->actionFind_duplicate_files_on_disk, SIGNAL(triggered()), SLOT(findDuplicateFiles()));
-	connect(ui->actionFind_duplicate_list_entries, SIGNAL(triggered()), SLOT(selectDuplicateEntries()));
-	connect(ui->actionRemove_Non_Existent_Entries, SIGNAL(triggered()), SLOT(removeNonExistingEntries()));
+	connect(ui->actionBrowser, &QAction::triggered, this, &MainWindow::openImageBrowser);
+	connect(ui->actionSettings, &QAction::triggered, this, &MainWindow::openSettings);
+	connect(ui->actionSearch_images_by_file_name, &QAction::triggered, this, &MainWindow::search);
+	connect(ui->actionFind_duplicate_files_on_disk, &QAction::triggered, this, &MainWindow::findDuplicateFiles);
+	connect(ui->actionFind_duplicate_list_entries, &QAction::triggered, this, &MainWindow::selectDuplicateEntries);
+	connect(ui->actionRemove_Non_Existent_Entries, &QAction::triggered, this, &MainWindow::removeNonExistingEntries);
 	// Not QApplication::quit(): it sends no close event to a window hidden in the tray
-	connect(ui->actionExit, SIGNAL(triggered()), SLOT(close()));
+	connect(ui->actionExit, &QAction::triggered, this, &MainWindow::close);
 	// The system is shutting down or logging off. A close event only follows if the window is visible.
 	connect(qApp, &QGuiApplication::commitDataRequest, this, [this](QSessionManager& sessionManager) {
 		saveGeometryToSettings();
@@ -91,29 +91,29 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 		else
 			sessionManager.cancel();
 	});
-	connect(ui->action_About, SIGNAL(triggered()), SLOT(onActionAboutTriggered()));
+	connect(ui->action_About, &QAction::triggered, this, &MainWindow::onActionAboutTriggered);
 
-	connect(ui->actionPrevious_Wallpaper, SIGNAL(triggered()), SLOT(previousWallpaper()));
-	connect(ui->actionNext_wallpaper, SIGNAL(triggered()), SLOT(nextWallpaper()));
-	connect(ui->actionStop_Switching, SIGNAL(triggered()), SLOT(stopSwitching()));
-	connect(ui->actionStart_switching, SIGNAL(triggered()), SLOT(resumeSwitching()));
+	connect(ui->actionPrevious_Wallpaper, &QAction::triggered, this, &MainWindow::previousWallpaper);
+	connect(ui->actionNext_wallpaper, &QAction::triggered, this, &MainWindow::nextWallpaper);
+	connect(ui->actionStop_Switching, &QAction::triggered, this, &MainWindow::stopSwitching);
+	connect(ui->actionStart_switching, &QAction::triggered, this, &MainWindow::resumeSwitching);
 
-	connect(ui->actionRemove_Current_Image_from_List, SIGNAL(triggered()), SLOT(removeCurrentWp()));
-	connect(ui->actionDelete_Current_Wallpaper_From_Disk, SIGNAL(triggered()), SLOT(deleteCurrentWp()));
+	connect(ui->actionRemove_Current_Image_from_List, &QAction::triggered, this, &MainWindow::removeCurrentWp);
+	connect(ui->actionDelete_Current_Wallpaper_From_Disk, &QAction::triggered, this, &MainWindow::deleteCurrentWp);
 	connect(ui->actionDelete_Current_Wallpaper_And_Switch_To_Next, &QAction::triggered, this, &MainWindow::deleteCurrentAndSwitchToNext);
 
 	ui->actionStart_switching->setChecked(CSettings().value(SETTINGS_START_SWITCHING_ON_STARTUP, SETTINGS_DEFAULT_AUTOSTART).toBool());
 
 	_imageListFilterDialog.setParent(ui->_imageList);
 	_imageListFilterDialog.hide();
-	connect(&_imageListFilterDialog, SIGNAL(filterTextChanged(QString)), SLOT(searchByFilename(QString)));
+	connect(&_imageListFilterDialog, &CFilterDialog::filterTextChanged, this, &MainWindow::searchByFilename);
 
 	setAcceptDrops(true);
 
 	_wpChanger.addSubscriber(this);
 	timeToNextSwitch(_wpChanger.interval());
 
-	connect(ui->_imageList, SIGNAL(customContextMenuRequested(const QPoint&)), SLOT(showImageListContextMenu(const QPoint&)));
+	connect(ui->_imageList, &QTreeWidget::customContextMenuRequested, this, &MainWindow::showImageListContextMenu);
 
 	const QString listFileName(CSettings().value(SETTINGS_IMAGE_LIST_FILE).toString());
 	if (!listFileName.isEmpty())
@@ -157,7 +157,7 @@ void MainWindow::setStatusBarMessage( const QString& msg )
 //Updates the contents of image list control according to _wpChanger::_imageList
 void MainWindow::updateImageList(bool totalUpdate)
 {
-	disconnect(ui->_imageList, SIGNAL(currentItemChanged(QTreeWidgetItem*,QTreeWidgetItem*)), this, SLOT(onImgSelected(QTreeWidgetItem*,QTreeWidgetItem*)));
+	disconnect(ui->_imageList, &QTreeWidget::currentItemChanged, this, &MainWindow::onImgSelected);
 	CTimeElapsed stopWatch(true);
 
 	_discardConfirmed = false;
@@ -223,7 +223,7 @@ void MainWindow::updateImageList(bool totalUpdate)
 		ui->_imageList->resizeColumnToContents(column);
 	}
 
-	connect(ui->_imageList, SIGNAL(currentItemChanged(QTreeWidgetItem*,QTreeWidgetItem*)), this, SLOT(onImgSelected(QTreeWidgetItem*,QTreeWidgetItem*)));
+	connect(ui->_imageList, &QTreeWidget::currentItemChanged, this, &MainWindow::onImgSelected);
 	_statusBarNumImages.setText(QString ("%1 images in the list").arg(_wpChanger.numImages()));
 	qDebug() << "Updating list of " << _wpChanger.numImages() << " items took " << stopWatch.elapsed() / 1000.0f <<"sec";
 }
@@ -285,11 +285,11 @@ void MainWindow::loadGeometry()
 bool MainWindow::event(QEvent * event)
 {
 	if(event->type() == QEvent::WindowStateChange && isMinimized())
-		QTimer::singleShot(0, this, SLOT(hide()));
+		QTimer::singleShot(0, this, &MainWindow::hide);
 	else if (event->type() == QEvent::Show && !_shownBefore)
 	{
 		_shownBefore = true;
-		QTimer::singleShot(0, this, SLOT(hide()));
+		QTimer::singleShot(0, this, &MainWindow::hide);
 	}
 
 	return QMainWindow::event(event);

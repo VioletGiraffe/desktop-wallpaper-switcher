@@ -25,8 +25,6 @@ RESTORE_COMPILER_WARNINGS
 
 #include <set>
 
-static QStringList connectionWarnings;
-
 // True if the app quit
 static bool triggerExit(QAction* exitAction)
 {
@@ -39,19 +37,6 @@ static bool triggerExit(QAction* exitAction)
 		stillRunningTimer.start(200);
 	});
 	return QApplication::exec() != StillRunning;
-}
-
-TEST_CASE_METHOD(AppFixture, "Every signal connection of the main window resolves", "[window]")
-{
-	connectionWarnings.clear();
-	const QtMessageHandler previousHandler = qInstallMessageHandler([](QtMsgType, const QMessageLogContext&, const QString& message) {
-		if (message.contains("QObject::connect"))
-			connectionWarnings.push_back(message);
-	});
-	restartApp();
-	qInstallMessageHandler(previousHandler);
-
-	CHECK(connectionWarnings == QStringList{});
 }
 
 TEST_CASE_METHOD(AppFixture, "The main window hides in the tray at the start and stays open when shown again", "[window]")
