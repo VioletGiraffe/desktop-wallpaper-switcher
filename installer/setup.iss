@@ -31,7 +31,7 @@ SolidCompression=true
 Compression=lzma2/ultra64
 LZMANumBlockThreads=4
 LZMAUseSeparateProcess=yes
-LZMABlockSize=8192
+LZMABlockSize=16384
 
 [Tasks]
 Name: desktopicon; Description: {cm:CreateDesktopIcon}; GroupDescription: {cm:AdditionalIcons}; Flags: unchecked
