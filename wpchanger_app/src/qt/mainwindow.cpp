@@ -38,8 +38,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	_trayIcon(QApplication::style()->standardIcon(QStyle::SP_MediaStop), this),
 	_browserWindow(wpChanger),
 	_wpChanger(wpChanger),
-	_duplicateFileSearch(wpChanger),
-	_timeToSwitch(0)
+	_duplicateFileSearch(wpChanger)
 {
 	ui->setupUi(this);
 
@@ -269,25 +268,6 @@ bool MainWindow::offerToSaveList()
 	default:
 		return false;
 	}
-}
-
-//Deletes all the items of the tree, freeing the memory
-void MainWindow::clearImageList()
-{
-	//For all top-level items
-	for (int i = 0; i < ui->_imageList->topLevelItemCount(); ++i)
-	{
-		QTreeWidgetItem* item = ui->_imageList->topLevelItem(i);
-		//Deleting all child items
-		for (int k = 0; k < item->childCount(); ++k)
-		{
-			if (item->child(k))
-				delete item->child(k);
-		}
-		//Deleting the current top-level item
-		delete item;
-	}
-	ui->_imageList->clear();
 }
 
 void MainWindow::loadGeometry()
@@ -772,7 +752,6 @@ void MainWindow::wallpaperChanged(size_t index)
 
 void MainWindow::timeToNextSwitch(size_t seconds)
 {
-	_timeToSwitch = seconds;
 	const int sec = seconds % 60;
 	seconds -= sec;
 	const int min = ( seconds / 60 ) % 60;

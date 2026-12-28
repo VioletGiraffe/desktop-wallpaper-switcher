@@ -37,8 +37,6 @@ public:
 
 	// Adds the file to image list
 	bool addImage(const QString& filename, ImgParams params = ImgParams());
-	// Returns QImage by its index in the list
-	QImage createQImage(size_t idx) const;
 	// Returns Image by its index in the list
 	const Image &image(size_t idx) const;
 	// Sets the image as a wallpaper
@@ -67,8 +65,7 @@ public:
 
 // Settings
 	// Interval between wallpaper switching in seconds
-	static void setInterval(int seconds);
-	static int  interval();
+	static int interval();
 
 	static bool isSupportedImageFile(const QString& file);
 

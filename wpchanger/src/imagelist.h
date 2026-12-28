@@ -25,7 +25,6 @@ public:
 	size_t size () const;
 	void addImage (const Image& image);
 	void removeImages (const std::vector<size_t>& indexes);
-	bool empty () const;
 	const Image& operator[] (size_t index) const;
 	void setStretchMode (size_t index, WPOPTIONS mode);
 

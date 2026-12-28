@@ -44,11 +44,6 @@ void ImageList::removeImages(const std::vector<size_t> &indexes)
 	invokeCallback(&ImageListWatcher::listChanged, invalid_index);
 }
 
-bool ImageList::empty() const
-{
-	return _list.empty();
-}
-
 const Image &ImageList::operator [](size_t index) const
 {
 	return _list[index];

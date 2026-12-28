@@ -34,9 +34,6 @@ public:
 	explicit MainWindow(WallpaperChanger& wpChanger, QWidget *parent = nullptr);
 	~MainWindow();
 
-	//Deletes all the items of the tree, freeing the memory
-	void clearImageList();
-
 	void loadGeometry();
 
 protected:
@@ -154,7 +151,6 @@ private:
 
 	ImageBrowserWindow            _browserWindow;
 
-	std::vector<QtImageListItem>  _itemsList;
 	WallpaperChanger            & _wpChanger;
 	DuplicateFileSearch           _duplicateFileSearch;
 
@@ -163,8 +159,6 @@ private:
 	QLabel                        _statusBarTimeToSwitchLabel;
 	QProgressBar                  _progressBar;
 	QLabel                        _statusBarNumImages;
-
-	size_t                        _timeToSwitch;
 
 	bool                          _shownBefore = false;
 	bool                          _offeringToSaveList = false;

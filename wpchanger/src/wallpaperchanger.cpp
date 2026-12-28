@@ -76,14 +76,6 @@ bool WallpaperChanger::addImage(const QString &filename, ImgParams params /* = I
 		return false;
 }
 
-QImage WallpaperChanger::createQImage( size_t idx ) const
-{
-	if (idx < _imageList.size ())
-		return _imageList[idx].constructQImageObject();
-	else
-		return QImage();
-}
-
 const Image& WallpaperChanger::image( size_t idx ) const
 {
 	return _imageList[idx];
@@ -214,12 +206,6 @@ void WallpaperChanger::savePosition() const
 	s.setValue(SETTINGS_CURRENT_WALLPAPER, pathOrEmpty(currentWallpaper()));
 	s.setValue(SETTINGS_NEXT_WALLPAPER, pathOrEmpty(_nextIndexInOrder));
 }
-
-void WallpaperChanger::setInterval(int seconds)
-{
-	CSettings().setValue(SETTINGS_INTERVAL, seconds);
-}
-
 
 int WallpaperChanger::interval()
 {
