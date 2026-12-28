@@ -1,4 +1,5 @@
 #include "image.h"
+#include "assert/advanced_assert.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QDir>
@@ -9,8 +10,6 @@ DISABLE_COMPILER_WARNINGS
 #include <QFile>
 #include <QDebug>
 RESTORE_COMPILER_WARNINGS
-
-#include <assert.h>
 
 Image::Image() :_id(0u), _isValid(false)
 {
@@ -72,7 +71,7 @@ bool Image::loadFromFile( const QString& filename )
 
 	const QByteArray uniqueData = _filePath.toUtf8().append(QUuid::createUuid().toByteArray());
 	const QByteArray hash = QCryptographicHash::hash(uniqueData, QCryptographicHash::Md5);
-	assert(hash.size() == 16);
+	assert_r(hash.size() == 16);
 
 	_id = *(qulonglong*)(hash.data()) ^ *(qulonglong*)(hash.data()+8);
 	return _isValid;
@@ -144,7 +143,7 @@ qulonglong Image::contentsHash() const
 	}
 
 	const QByteArray hash = hasher.result();
-	assert(hash.size() == 16);
+	assert_r(hash.size() == 16);
 
 	return *(qulonglong*)(hash.data()) ^ *(qulonglong*)(hash.data()+8);
 }

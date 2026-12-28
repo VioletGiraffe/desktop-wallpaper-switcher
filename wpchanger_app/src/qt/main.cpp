@@ -1,7 +1,9 @@
+#include "assert/advanced_assert.h"
 #include "compiler/compiler_warnings_control.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
+#include <QDebug>
 #include <QImageReader>
 RESTORE_COMPILER_WARNINGS
 
@@ -10,6 +12,8 @@ RESTORE_COMPILER_WARNINGS
 
 int main(int argc, char *argv[])
 {
+	AdvancedAssert::setLoggingFunc([](const char* message) { qCritical() << message; });
+
 	QApplication a(argc, argv);
 	a.setOrganizationName("VGSoft");
 	a.setApplicationName("WPChanger");

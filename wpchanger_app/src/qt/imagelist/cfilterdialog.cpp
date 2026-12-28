@@ -1,10 +1,11 @@
 #include "cfilterdialog.h"
+
+DISABLE_COMPILER_WARNINGS
 #include "ui_cfilterdialog.h"
 
 #include <QShortcut>
 #include <QTimer>
-
-#include <assert.h>
+RESTORE_COMPILER_WARNINGS
 
 CFilterDialog::CFilterDialog(QWidget *parent) :
 	QDialog(parent, Qt::Popup),

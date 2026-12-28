@@ -1,8 +1,5 @@
 #include "qtimagelistitem.h"
 
-#include <QTreeWidgetItem>
-#include <assert.h>
-
 static const QString currentWpMarkSymbol = QStringLiteral("▶");
 
 QString displayModeName(WPOPTIONS mode)

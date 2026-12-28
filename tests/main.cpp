@@ -1,8 +1,10 @@
 #include "3rdparty/catch2/catch_runner.h"
+#include "assert/advanced_assert.h"
 #include "compiler/compiler_warnings_control.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
+#include <QDebug>
 #include <QLoggingCategory>
 #include <QSettings>
 #include <QTemporaryDir>
@@ -12,6 +14,8 @@ RESTORE_COMPILER_WARNINGS
 
 int main(int argc, char* argv[])
 {
+	AdvancedAssert::setLoggingFunc([](const char* message) { qCritical() << message; });
+
 	// The windows and dialogs that the tests open never appear on the screen
 	qputenv("QT_QPA_PLATFORM", "offscreen");
 	QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
