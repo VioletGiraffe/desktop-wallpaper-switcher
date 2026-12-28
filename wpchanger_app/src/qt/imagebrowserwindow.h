@@ -23,7 +23,8 @@ class ImageBrowserWindow;
 class ImageBrowserWindow : public QMainWindow, private WallpaperWatcher
 {
 public:
-	explicit ImageBrowserWindow(QWidget *parent = nullptr);
+	// wpChanger must outlive the window
+	explicit ImageBrowserWindow(WallpaperChanger& wpChanger, QWidget *parent = nullptr);
 	~ImageBrowserWindow() override;
 
 protected:

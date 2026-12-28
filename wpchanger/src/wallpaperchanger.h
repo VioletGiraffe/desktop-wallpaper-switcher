@@ -26,11 +26,8 @@ struct WallpaperWatcher {
 
 class WallpaperChanger : public ImageListWatcher, public CallbackCaller<WallpaperWatcher>
 {
-private:
-	WallpaperChanger();
-
 public:
-	static WallpaperChanger& instance ();
+	WallpaperChanger();
 
 // Wallpapers
 	bool containsImage(qulonglong id) const;
@@ -86,8 +83,6 @@ public:
 	int timeLeft() const;
 	// Index of the currently set wallpaper (size_t_max if none from the list is set)
 	size_t currentWallpaper() const;
-
-	bool stopped() const;
 
 // Notifications
 	void enableListUpdateCallbacks(bool enable = true);

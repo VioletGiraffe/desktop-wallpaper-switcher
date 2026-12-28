@@ -24,14 +24,13 @@ namespace Ui {
 	class MainWindow;
 }
 
-class WallpaperChanger;
-
 class MainWindow : public QMainWindow, public WallpaperWatcher
 {
 	Q_OBJECT
 
 public:
-	explicit MainWindow(QWidget *parent = 0);
+	// wpChanger must outlive the window
+	explicit MainWindow(WallpaperChanger& wpChanger, QWidget *parent = nullptr);
 	~MainWindow();
 
 	//Deletes all the items of the tree, freeing the memory
@@ -171,6 +170,7 @@ private:
 
 	size_t                        _timeToSwitch;
 
+	bool                          _shownBefore = false;
 	bool                          _offeringToSaveList = false;
 	// The user chose to lose the current changes when the system asked to shut down. Reset when the list changes again.
 	bool                          _discardConfirmed = false;

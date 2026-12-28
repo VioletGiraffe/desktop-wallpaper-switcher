@@ -29,17 +29,8 @@ WallpaperChanger::WallpaperChanger():
 
 	srand((unsigned int)time(nullptr));
 
-	invokeCallback(&WallpaperWatcher::timeToNextSwitch, interval() - 1);
-
 	_imageList.addSubscriber(this);
 }
-
-WallpaperChanger& WallpaperChanger::instance()
-{
-	static WallpaperChanger inst;
-	return inst;
-}
-
 
 bool WallpaperChanger::containsImage(qulonglong id) const
 {
@@ -249,11 +240,6 @@ void WallpaperChanger::startCountdown(int secondsLeft)
 size_t WallpaperChanger::currentWallpaper() const
 {
 	return _indexById.count(_currentWPId) > 0 ? _indexById.at(_currentWPId) : invalid_index;
-}
-
-bool WallpaperChanger::stopped() const
-{
-	return _qTimer.isActive();
 }
 
 void WallpaperChanger::enableListUpdateCallbacks(bool enable /* = true*/)

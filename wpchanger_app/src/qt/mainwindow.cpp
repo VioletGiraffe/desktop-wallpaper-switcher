@@ -34,11 +34,12 @@ RESTORE_COMPILER_WARNINGS
 
 #include <thread>
 
-MainWindow::MainWindow(QWidget *parent) :
+MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	QMainWindow(parent),
 	ui(new Ui::MainWindow),
 	_trayIcon(QApplication::style()->standardIcon(QStyle::SP_MediaStop), this),
-	_wpChanger(WallpaperChanger::instance()),
+	_browserWindow(wpChanger),
+	_wpChanger(wpChanger),
 	_timeToSwitch(0)
 {
 	ui->setupUi(this);
@@ -135,6 +136,7 @@ MainWindow::MainWindow(QWidget *parent) :
 
 MainWindow::~MainWindow()
 {
+	_wpChanger.removeSubscriber(this);
 	delete ui;
 }
 
@@ -293,12 +295,11 @@ void MainWindow::loadGeometry()
 
 bool MainWindow::event(QEvent * event)
 {
-	static bool firstShown = true;
 	if(event->type() == QEvent::WindowStateChange && isMinimized())
 		QTimer::singleShot(0, this, SLOT(hide()));
-	else if (event->type() == QEvent::Show && firstShown)
+	else if (event->type() == QEvent::Show && !_shownBefore)
 	{
-		firstShown = false;
+		_shownBefore = true;
 		QTimer::singleShot(0, this, SLOT(hide()));
 	}
 
@@ -433,7 +434,7 @@ void MainWindow::removeCurrentWp()
 void MainWindow::deleteCurrentWp()
 {
 	if (_wpChanger.currentWallpaper() != invalid_index)
-		moveImagesToTrashInteractive(std::vector<qulonglong>(1, _wpChanger.idByIndex(_wpChanger.currentWallpaper())), this);
+		moveImagesToTrashInteractive(_wpChanger, std::vector<qulonglong>(1, _wpChanger.idByIndex(_wpChanger.currentWallpaper())), this);
 }
 
 void MainWindow::deleteCurrentAndSwitchToNext()
@@ -769,7 +770,7 @@ void MainWindow::moveSelectedImagesToTrash()
 		idsToRemove.push_back(selected[i]->data(0, IdRole).toULongLong());
 	}
 
-	moveImagesToTrashInteractive(idsToRemove, this);
+	moveImagesToTrashInteractive(_wpChanger, idsToRemove, this);
 }
 
 void MainWindow::updateWindowTitle()

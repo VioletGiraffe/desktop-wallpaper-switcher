@@ -83,9 +83,9 @@ static QImage decodeThumbnail(const QString& path, qreal devicePixelRatio)
 	return thumbnail;
 }
 
-ImageBrowserWindow::ImageBrowserWindow(QWidget *parent) :
+ImageBrowserWindow::ImageBrowserWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	QMainWindow(parent),
-	_wpChanger(WallpaperChanger::instance()),
+	_wpChanger(wpChanger),
 	ui(new Ui::ImageBrowserWindow)
 {
 	ui->setupUi(this);
@@ -240,7 +240,7 @@ void ImageBrowserWindow::showContextMenu(const QPoint &pos)
 	if (selectedItem == moveToTrash)
 	{
 		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to move the selected image(s) to Trash?", QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes)
-			moveImagesToTrashInteractive(imageIds, this);
+			moveImagesToTrashInteractive(_wpChanger, imageIds, this);
 	}
 	else if (selectedItem == setAsWallpaper && _wpChanger.containsImage(imageIds.front()))
 		_wpChanger.setWallpaper(_wpChanger.indexByID(imageIds.front()));

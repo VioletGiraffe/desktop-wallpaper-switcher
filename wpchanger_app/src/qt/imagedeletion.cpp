@@ -9,17 +9,16 @@ DISABLE_COMPILER_WARNINGS
 #include <QStringList>
 RESTORE_COMPILER_WARNINGS
 
-static std::vector<qulonglong> deleteWithWaitCursor(const std::vector<qulonglong>& imageIds, DeletionMode mode)
+static std::vector<qulonglong> deleteWithWaitCursor(WallpaperChanger& wpChanger, const std::vector<qulonglong>& imageIds, DeletionMode mode)
 {
 	ScopedWaitCursor waitCursor;
-	return WallpaperChanger::instance().deleteImagesFromDisk(imageIds, mode);
+	return wpChanger.deleteImagesFromDisk(imageIds, mode);
 }
 
-static QString pathListForMessage(const std::vector<qulonglong>& imageIds)
+static QString pathListForMessage(const WallpaperChanger& wpChanger, const std::vector<qulonglong>& imageIds)
 {
 	static constexpr size_t MaxPaths = 10;
 
-	const WallpaperChanger& wpChanger = WallpaperChanger::instance();
 	QStringList lines;
 	for (size_t i = 0; i < imageIds.size() && i < MaxPaths; ++i)
 		lines.push_back(QDir::toNativeSeparators(wpChanger.image(wpChanger.indexByID(imageIds[i])).imageFilePath()));
@@ -28,9 +27,8 @@ static QString pathListForMessage(const std::vector<qulonglong>& imageIds)
 	return lines.join('\n');
 }
 
-void moveImagesToTrashInteractive(const std::vector<qulonglong>& imageIds, QWidget* dialogParent)
+void moveImagesToTrashInteractive(WallpaperChanger& wpChanger, const std::vector<qulonglong>& imageIds, QWidget* dialogParent)
 {
-	const WallpaperChanger& wpChanger = WallpaperChanger::instance();
 	std::vector<qulonglong> existingIds, missingIds;
 	for (const qulonglong id : imageIds)
 	{
@@ -40,17 +38,17 @@ void moveImagesToTrashInteractive(const std::vector<qulonglong>& imageIds, QWidg
 	}
 
 	if (!missingIds.empty())
-		QMessageBox::warning(dialogParent, "Files not found", "The files of these images were not found. The images stay in the list:\n\n" + pathListForMessage(missingIds));
+		QMessageBox::warning(dialogParent, "Files not found", "The files of these images were not found. The images stay in the list:\n\n" + pathListForMessage(wpChanger, missingIds));
 
-	const std::vector<qulonglong> notTrashedIds = deleteWithWaitCursor(existingIds, DeletionMode::Trash);
+	const std::vector<qulonglong> notTrashedIds = deleteWithWaitCursor(wpChanger, existingIds, DeletionMode::Trash);
 	if (notTrashedIds.empty())
 		return;
 
-	const QString question = "These images could not be moved to Trash:\n\n" + pathListForMessage(notTrashedIds) + "\n\nDelete them permanently?";
+	const QString question = "These images could not be moved to Trash:\n\n" + pathListForMessage(wpChanger, notTrashedIds) + "\n\nDelete them permanently?";
 	if (QMessageBox::warning(dialogParent, "Could not move to Trash", question, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
 		return;
 
-	const std::vector<qulonglong> notDeletedIds = deleteWithWaitCursor(notTrashedIds, DeletionMode::Permanent);
+	const std::vector<qulonglong> notDeletedIds = deleteWithWaitCursor(wpChanger, notTrashedIds, DeletionMode::Permanent);
 	if (!notDeletedIds.empty())
-		QMessageBox::critical(dialogParent, "Could not delete", "These images could not be deleted:\n\n" + pathListForMessage(notDeletedIds));
+		QMessageBox::critical(dialogParent, "Could not delete", "These images could not be deleted:\n\n" + pathListForMessage(wpChanger, notDeletedIds));
 }

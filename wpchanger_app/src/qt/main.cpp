@@ -6,6 +6,7 @@ DISABLE_COMPILER_WARNINGS
 RESTORE_COMPILER_WARNINGS
 
 #include "mainwindow.h"
+#include "wallpaperchanger.h"
 
 int main(int argc, char *argv[])
 {
@@ -19,7 +20,8 @@ int main(int argc, char *argv[])
 	// The app runs in the tray without visible windows. Closing the main window quits it: see MainWindow::closeEvent().
 	QApplication::setQuitOnLastWindowClosed(false);
 
-	MainWindow w;
+	WallpaperChanger wpChanger;
+	MainWindow w(wpChanger);
 	w.loadGeometry();
 	w.show();
 
