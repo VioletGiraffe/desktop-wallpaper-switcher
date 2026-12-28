@@ -5,6 +5,8 @@ TARGET   = WallpaperSwitcher
 VERSION  = 2.0.0
 DEFINES += WALLPAPER_SWITCHER_VERSION=$$VERSION
 
+RC_ICONS = src/qt/resources/app-icon.ico
+
 QMAKE_TARGET_PRODUCT     = Wallpaper Switcher
 QMAKE_TARGET_DESCRIPTION = Wallpaper Switcher
 QMAKE_TARGET_COMPANY     = VioletGiraffe

@@ -31,7 +31,13 @@ up on the next qmake run, which the scripts always do.
   share anything outside their own temporary folders.
 - Each test case gets a fresh app from `AppFixture`. Its `DialogAnswers` closes every message box and file dialog; a message box that the
   test did not expect fails it.
-- Not covered: the Windows calls that set the wallpaper, `main()`, the tray icon and the installer.
+- Not covered: the Windows calls that set the wallpaper, `main()`, how the system shows the tray icon, and the installer.
+
+## App icon
+
+`app-icon.ico` in `wpchanger_app/src/qt/resources` is generated and is used by the exe, the windows, the tray and the installer. After a change
+to `app-icon.svg`, or to `app-icon-small.svg` for the 16 and 20 px sizes, run this in that folder (needs Python with Pillow and `resvg-py`):
+`python ../../../../qtutils/scripts/svg_to_icons.py app-icon.svg app-icon.ico app-icon-small.svg`
 
 ## CI
 

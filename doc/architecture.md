@@ -12,7 +12,7 @@ For developers. See also [guidelines.md](guidelines.md), [build.md](build.md) an
 | `tests/` | Catch2 tests; the app's sources are compiled in |
 | `qtutils/`, `cpputils/`, `cpp-template-utils/` | Shared libraries, submodules |
 
-The code is kept portable: only `setDesktopWallpaper()` is specific to Windows, and it always fails elsewhere. The macOS and Linux builds
+The code is kept portable: only `setDesktopWallpaper()` has no implementation outside Windows, and always fails there. The macOS and Linux builds
 are untested since the move to Qt 6.12.
 
 ## Main classes

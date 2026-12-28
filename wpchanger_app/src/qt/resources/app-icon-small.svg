@@ -1,0 +1,11 @@
+<!-- For 16 and 20 px. At 16 px the lines are one whole pixel wide. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 64 64">
+	<rect width="64" height="64" rx="14" fill="#2b1c47"/>
+	<g id="arrow">
+		<path d="M10 27V19A5 5 0 0 1 15 14H49A5 5 0 0 1 54 19V22" fill="none" stroke="#f4a261" stroke-width="4"/>
+		<path d="M45.5 20.5H62.5L54 32.5Z" fill="#f4a261"/>
+	</g>
+	<use xlink:href="#arrow" transform="rotate(180 32 32)"/>
+	<circle cx="22" cy="23" r="4.5" fill="#ffe2bd"/>
+	<path d="M21 44.5L33.5 26L46 44.5Z" fill="#c9a6ea"/>
+</svg>

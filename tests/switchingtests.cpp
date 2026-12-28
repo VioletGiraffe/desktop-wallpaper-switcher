@@ -3,7 +3,12 @@
 
 DISABLE_COMPILER_WARNINGS
 #include <QAction>
+#include <QColor>
+#include <QIcon>
+#include <QImage>
+#include <QPixmap>
 #include <QSettings>
+#include <QSystemTrayIcon>
 RESTORE_COMPILER_WARNINGS
 
 TEST_CASE_METHOD(AppFixture, "Switching in order goes through the list and starts over", "[switching]")
@@ -244,4 +249,27 @@ TEST_CASE_METHOD(AppFixture, "The Start Switching action is checked while the ap
 	QSettings().setValue(SETTINGS_START_SWITCHING_ON_STARTUP, true);
 	restartApp();
 	CHECK(start()->isChecked());
+}
+
+// Must also hold with the environment variable QT_SCALE_FACTOR set to 1.25, 1.5, 1.75 or 2
+TEST_CASE_METHOD(AppFixture, "The tray icon has the size of the tray and is gray while the app does not switch", "[switching][window][tray]")
+{
+	const int size = qRound(16 * window().devicePixelRatioF());
+	const auto numColoredPixels = [this, size] {
+		// The same call as in Qt's code for the Windows tray
+		const QImage pixels = window().findChild<QSystemTrayIcon*>()->icon().pixmap(QSize(size, size)).toImage();
+		REQUIRE(pixels.size() == QSize(size, size));
+		int numColored = 0;
+		for (int y = 0; y < size; ++y)
+			for (int x = 0; x < size; ++x)
+				if (pixels.pixelColor(x, y).alpha() == 255 && pixels.pixelColor(x, y).hsvSaturation() > 50)
+					++numColored;
+		return numColored;
+	};
+
+	CHECK(numColoredPixels() == 0);
+	changer().startSwitching();
+	CHECK(numColoredPixels() > size * size / 2);
+	changer().stopSwitching();
+	CHECK(numColoredPixels() == 0);
 }

@@ -20,7 +20,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 ; Windows 10 1809: Qt 6 requires it
 MinVersion=10.0.17763
 
-;SetupIconFile=icon.ico
+SetupIconFile=..\wpchanger_app\src\qt\resources\app-icon.ico
 UninstallDisplayIcon={app}\WallpaperSwitcher.exe
 
 AppCopyright=VioletGiraffe

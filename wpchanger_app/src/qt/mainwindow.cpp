@@ -29,9 +29,13 @@ DISABLE_COMPILER_WARNINGS
 #include <QMessageBox>
 #include <QtAlgorithms>
 #include <QDebug>
+#include <QIcon>
+#include <QImage>
 #include <QMimeData>
+#include <QPixmap>
 #include <QStringBuilder>
 #include <QDesktopServices>
+#include <QGuiApplication>
 #include <QMenu>
 #include <QScopedValueRollback>
 #include <QScreen>
@@ -57,10 +61,45 @@ static void fitColumnsToSampleRow(QTreeWidget* list)
 	// The destructor of sampleRow removes it from the list
 }
 
+static QIcon appIconForTray()
+{
+	const QIcon appIcon(":/app-icon.ico");
+#ifdef Q_OS_WIN
+	// Qt multiplies the tray icon's size in screen pixels by the device pixel ratio once more, and would pass a frame that is too large (6.12.1).
+	// It passes the right one if there is no other: QIcon never enlarges a frame.
+	const int size = qRound(16 * QGuiApplication::primaryScreen()->devicePixelRatio());
+	return appIcon.pixmap(QSize(size, size), 1.0);
+#else
+	return appIcon;
+#endif
+}
+
+static QIcon grayscaleIcon(const QIcon& icon)
+{
+	QIcon result;
+	for (const QSize& size : icon.availableSizes())
+	{
+		QImage image = icon.pixmap(size, 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
+		for (int y = 0; y < image.height(); ++y)
+		{
+			QRgb* line = reinterpret_cast<QRgb*>(image.scanLine(y));
+			for (int x = 0; x < image.width(); ++x)
+			{
+				const int gray = qGray(line[x]);
+				line[x] = qRgba(gray, gray, gray, qAlpha(line[x]));
+			}
+		}
+		result.addPixmap(QPixmap::fromImage(image));
+	}
+	return result;
+}
+
 MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	QMainWindow(parent),
 	ui(new Ui::MainWindow),
-	_trayIcon(QApplication::style()->standardIcon(QStyle::SP_MediaStop), this),
+	_switchingTrayIcon(appIconForTray()),
+	_stoppedTrayIcon(grayscaleIcon(_switchingTrayIcon)),
+	_trayIcon(_stoppedTrayIcon, this),
 	_browserWindow(wpChanger),
 	_wpChanger(wpChanger),
 	_duplicateFileSearch(wpChanger)
@@ -795,4 +834,5 @@ void MainWindow::switchingStateChanged(bool active)
 {
 	// Also needed if the state is the same: a click on the checked action has unchecked it
 	ui->actionStart_switching->setChecked(active);
+	_trayIcon.setIcon(active ? _switchingTrayIcon : _stoppedTrayIcon);
 }

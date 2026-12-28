@@ -12,6 +12,7 @@
 #include "imagelist/cfilterdialog.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QIcon>
 #include <QLabel>
 #include <QMainWindow>
 #include <QProgressBar>
@@ -150,6 +151,8 @@ private:
 
 private:
 	Ui::MainWindow              * ui;
+	const QIcon                   _switchingTrayIcon;
+	const QIcon                   _stoppedTrayIcon;
 	QSystemTrayIcon               _trayIcon;
 	CFilterDialog                 _imageListFilterDialog;
 

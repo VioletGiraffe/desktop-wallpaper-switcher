@@ -11,4 +11,7 @@
         <file alias="trash.svg">resources/theme/trash.svg</file>
         <file alias="trash-and-next.svg">resources/theme/trash-and-next.svg</file>
     </qresource>
+    <qresource prefix="/">
+        <file alias="app-icon.ico">resources/app-icon.ico</file>
+    </qresource>
 </RCC>
