@@ -4,6 +4,7 @@
 #include "utility/callback_caller.hpp"
 
 #include <limits>
+#include <optional>
 #include <vector>
 
 const size_t invalid_index = std::numeric_limits<size_t>().max();
@@ -34,9 +35,9 @@ public:
 
 	bool saveList (const QString& filename);
 	// Also loads files of version 1, which the next save converts.
-	// The current list stays unchanged on failure.
-	// A file that was cut short loads the images before the cut, and the list then counts as modified.
-	bool loadList (const QString& filename);
+	// Returns the number of damaged entries. They are skipped, and the list then counts as modified.
+	// Empty on failure, also if all entries are damaged: the current list then stays unchanged.
+	std::optional<size_t> loadList (const QString& filename);
 	// Whether the list has changed since it was last saved or loaded
 	bool isModified () const;
 

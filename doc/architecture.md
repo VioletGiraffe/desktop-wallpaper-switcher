@@ -62,10 +62,13 @@ because Windows neither moves nor deletes an open file. New code that opens imag
 
 - **Settings:** `QSettings`, organization `VGSoft`, application `WPChanger`. The keys are in `settings.h`, except those of the
   main window's layout, which `CPersistenceEnabler` (qtutils) stores.
-- **Image lists (`.wil`):** the marker `WIL2`, then one record per image: the path's length in bytes, the path in UTF-8, width, height,
-  file size and display mode. All numbers are 32-bit little-endian. Existing files fix the values of `WPOPTIONS`: only add new ones.
-  - Version 1 is loaded but no longer written. It has no marker, and an unused number before the display mode.
-  - Versions of the app that only read version 1 report a newer file as damaged. A new format version needs another marker.
+- **Image lists (`.wil`):** UTF-8 text with one JSON object per line (JSONL). The first line has the format's name and version, every other line is one
+  image: `{"fileSize":2973696,"height":2160,"mode":"fill","path":"D:/Wallpapers/canyon.jpg","width":3840}`.
+  - Only the path is required. Missing sizes are read from the image file, and a missing mode is `fit`.
+  - A new field needs no new version: older versions of the app skip it, but lose it when they save. Raise the version only for a change
+    that they would misunderstand. They refuse a file with a later version.
+  - Damaged lines are skipped and reported.
+  - Version 1, a binary format, is loaded but no longer written. Its files fix the values of `WPOPTIONS`.
 - **`Wallpaper.jpg`**, in the app's local data folder: a copy of the current wallpaper, if Windows may be unable to read its format
   (`fileReadableByWindows()`). Windows does not report this: without the optional WebP Image Extensions, setting a WebP file returns
   success and leaves the desktop without a picture.

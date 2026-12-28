@@ -1,20 +1,152 @@
 #include "imagelist.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QBuffer>
 #include <QByteArray>
 #include <QDebug>
 #include <QFile>
+#include <QIODevice>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLatin1StringView>
 #include <QSaveFile>
+#include <QString>
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
+#include <iterator>
 #include <utility>
 
-// The first bytes of a list file, except in version 1, which starts with the first image's path length.
-// Must be a number above MaxPathLength when read as a length: loading in old versions of the app then fails.
-static const QByteArray FormatMarker = "WIL2";
-// In bytes of UTF-8. The longest path that Windows allows has 32767 UTF-16 characters, each of which takes up to 3 bytes.
-static constexpr int MaxPathLength = 32767 * 3;
+using namespace Qt::StringLiterals;
+
+namespace {
+
+struct LoadedList
+{
+	std::vector<Image> images;
+	size_t numDamagedEntries = 0;
+};
+
+struct DisplayModeInFile
+{
+	WPOPTIONS mode;
+	QLatin1StringView name;
+};
+
+} // namespace
+
+// The first line of a list file is an object with these two values, every other line is an object for one image
+static const QString FormatName = QStringLiteral("image list");
+static constexpr int FormatVersion = 2;
+
+static constexpr DisplayModeInFile DisplayModesInFile[] = {
+	{ CENTERED, "center"_L1 }, { FIT, "fit"_L1 }, { FILL, "fill"_L1 }, { STRETCHED, "stretch"_L1 }, { TILED, "tile"_L1 }
+};
+static_assert(std::size(DisplayModesInFile) == std::size(AllDisplayModes)); // imageToJson() requires a name for every mode
+
+static QByteArray jsonLine(const QJsonObject& object)
+{
+	return QJsonDocument(object).toJson(QJsonDocument::Compact) + '\n';
+}
+
+static QJsonObject imageToJson(const Image& image)
+{
+	const ImgParams& params = image.params();
+	return {
+		{ "path", image.imageFilePath() },
+		{ "width", params._width },
+		{ "height", params._height },
+		{ "fileSize", params._fileSize },
+		{ "mode", std::ranges::find(DisplayModesInFile, params._wpDisplayMode, &DisplayModeInFile::mode)->name }
+	};
+}
+
+// Requires an object with a path
+static Image imageFromJson(const QJsonObject& object)
+{
+	ImgParams params;
+	const QString modeName = object["mode"].toString();
+	for (const auto& [mode, name] : DisplayModesInFile)
+		if (modeName == name)
+			params._wpDisplayMode = mode;
+
+	const QString path = object["path"].toString();
+	params._width = object["width"].toInt();
+	params._height = object["height"].toInt();
+	params._fileSize = object["fileSize"].toInt();
+	if (params._width > 0 && params._height > 0 && params._fileSize > 0)
+		return Image(path, params);
+
+	Image image(path); // Reads them from the image file
+	image.setStretchMode(params._wpDisplayMode);
+	return image;
+}
+
+static std::optional<LoadedList> loadCurrentVersion(QIODevice& file)
+{
+	const QJsonObject header = QJsonDocument::fromJson(file.readLine()).object();
+	if (header["format"].toString() != FormatName || header["version"].toInt() != FormatVersion)
+		return {};
+
+	LoadedList result;
+	while (!file.atEnd())
+	{
+		const QByteArray line = file.readLine().trimmed();
+		if (line.isEmpty())
+			continue;
+
+		const QJsonObject object = QJsonDocument::fromJson(line).object();
+		if (object["path"].toString().isEmpty())
+			++result.numDamagedEntries;
+		else
+			result.images.push_back(imageFromJson(object));
+	}
+	return result;
+}
+
+// Up to version 1.1.0 of the app: binary, with 32-bit little-endian numbers. Starts with the length of the first path.
+// An empty file is an empty list.
+static std::optional<LoadedList> loadVersion1(QIODevice& file)
+{
+	// In bytes of UTF-8. The longest path that Windows allows has 32767 UTF-16 characters, each of which takes up to 3 bytes.
+	static constexpr int MaxPathLength = 32767 * 3;
+
+	const auto readInt = [&file](int& value) { return file.read(reinterpret_cast<char*>(&value), sizeof(value)) == sizeof(value); };
+
+	LoadedList result;
+	while (!file.atEnd())
+	{
+		int pathLength = 0;
+		const bool lengthRead = readInt(pathLength);
+		if (lengthRead && (pathLength < 0 || pathLength > MaxPathLength))
+			return {};
+
+		const QByteArray path = file.read(pathLength);
+		ImgParams params;
+		int unusedImageFormat = 0;
+		int displayMode = 0;
+		if (!lengthRead || path.size() != pathLength
+			|| !readInt(params._width) || !readInt(params._height) || !readInt(params._fileSize) || !readInt(unusedImageFormat) || !readInt(displayMode))
+		{
+			++result.numDamagedEntries; // Cut short
+			break;
+		}
+
+		if (std::ranges::contains(AllDisplayModes, static_cast<WPOPTIONS>(displayMode)))
+			params._wpDisplayMode = static_cast<WPOPTIONS>(displayMode);
+
+		result.images.push_back(Image(QString::fromUtf8(path), params));
+	}
+	return result;
+}
+
+// By the fourth byte: the highest one of a path length, which is always 0 there, or a character of the text.
+// The first byte is not enough, because a path length of 123 is '{'.
+static bool isVersion1(QIODevice& file)
+{
+	const QByteArray start = file.peek(4);
+	return start.isEmpty() || (start.size() == 4 && start[3] == '\0');
+}
 
 ImageList::ImageList()
 {
@@ -75,21 +207,9 @@ bool ImageList::saveList( const QString& filename )
 	if (!file.open(QIODevice::WriteOnly))
 		return false;
 
-	const auto writeInt = [&file](int value) { file.write(reinterpret_cast<const char*>(&value), sizeof(value)); };
-
-	file.write(FormatMarker);
+	file.write(jsonLine({ { "format", FormatName }, { "version", FormatVersion } }));
 	for (const Image& image : _list)
-	{
-		const QByteArray path = image.imageFilePath().toUtf8();
-		writeInt(static_cast<int>(path.size()));
-		file.write(path);
-
-		const ImgParams& params = image.params();
-		writeInt(params._width);
-		writeInt(params._height);
-		writeInt(params._fileSize);
-		writeInt(params._wpDisplayMode);
-	}
+		file.write(jsonLine(imageToJson(image)));
 
 	// Also fails if any of the writes failed; the old file then stays
 	if (!file.commit())
@@ -99,56 +219,29 @@ bool ImageList::saveList( const QString& filename )
 	return true;
 }
 
-bool ImageList::loadList( const QString& filename )
+std::optional<size_t> ImageList::loadList( const QString& filename )
 {
 	QFile file(filename);
 	if (!file.open(QIODevice::ReadOnly))
-		return false;
+		return {};
 
-	const auto readInt = [&file](int& value) { return file.read(reinterpret_cast<char*>(&value), sizeof(value)) == sizeof(value); };
+	QByteArray contents = file.readAll();
+	// Not the same as a damaged file: the rest of the list may be readable the next time
+	if (file.error() != QFileDevice::NoError)
+		return {};
 
-	const bool isVersion1 = file.peek(FormatMarker.size()) != FormatMarker;
-	if (!isVersion1)
-		file.skip(FormatMarker.size());
+	QBuffer buffer(&contents);
+	buffer.open(QIODevice::ReadOnly);
+	std::optional<LoadedList> loaded = isVersion1(buffer) ? loadVersion1(buffer) : loadCurrentVersion(buffer);
+	if (!loaded || (loaded->images.empty() && loaded->numDamagedEntries > 0))
+		return {};
 
-	decltype(_list) newList;
-	bool cutShort = false;
-	while (!file.atEnd())
-	{
-		int pathLength = 0;
-		cutShort = !readInt(pathLength);
-		if (cutShort)
-			break;
-
-		if (pathLength < 0 || pathLength > MaxPathLength)
-			return false;
-
-		const QByteArray path = file.read(pathLength);
-		ImgParams params;
-		int unusedImageFormat = 0; // Only in version 1
-		int displayMode = 0;
-		cutShort = path.size() != pathLength
-			|| !readInt(params._width) || !readInt(params._height) || !readInt(params._fileSize)
-			|| (isVersion1 && !readInt(unusedImageFormat))
-			|| !readInt(displayMode);
-		if (cutShort)
-			break;
-
-		if (std::ranges::contains(AllDisplayModes, static_cast<WPOPTIONS>(displayMode)))
-			params._wpDisplayMode = static_cast<WPOPTIONS>(displayMode);
-
-		newList.push_back(Image(QString::fromUtf8(path), params));
-	}
-
-	if (cutShort && newList.empty())
-		return false;
-
-	_modified = cutShort;
+	_modified = loaded->numDamagedEntries > 0;
 	_list.clear();
 	invokeCallback(&ImageListWatcher::listCleared);
-	_list = std::move(newList);
+	_list = std::move(loaded->images);
 	invokeCallback(&ImageListWatcher::listChanged, invalid_index);
-	return true;
+	return loaded->numDamagedEntries;
 }
 
 static bool deleteFile(const QString& path, DeletionMode mode)

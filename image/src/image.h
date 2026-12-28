@@ -10,7 +10,7 @@ RESTORE_COMPILER_WARNINGS
 
 class QWidget;
 
-// How the image is placed on the screen. The values are stored in list files. 2 was used by old versions.
+// How the image is placed on the screen. List files of version 1 contain these values, and 2, which has no meaning any more.
 enum WPOPTIONS : int {
 	CENTERED = 0,
 	FIT = 1, // The whole image is visible, with bars if its proportions differ from the screen's

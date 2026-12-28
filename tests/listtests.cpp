@@ -8,15 +8,22 @@ DISABLE_COMPILER_WARNINGS
 #include <QFile>
 #include <QImage>
 #include <QImageReader>
+#include <QLabel>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QStatusBar>
 #include <QTreeWidget>
 RESTORE_COMPILER_WARNINGS
 
+#include <array>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 namespace {
+
+// The first line of a list file
+const QByteArray Header = R"({"format":"image list","version":2})" "\n";
 
 class ListFixture : public AppFixture
 {
@@ -53,15 +60,20 @@ protected:
 		emit comboBox->activated(index);
 	}
 
+	// The size of the image comes before its file size
+	QByteArray version1Entry(const QString& name, const std::array<int, 3>& sizes, int displayMode)
+	{
+		static constexpr int UnusedImageFormat = 7;
+		const QByteArray imageFile = imagePath(name).toUtf8();
+		return bytesOf(int(imageFile.size())) + imageFile + bytesOf(sizes[0]) + bytesOf(sizes[1]) + bytesOf(sizes[2]) + bytesOf(UnusedImageFormat) + bytesOf(displayMode);
+	}
+
+	static QByteArray bytesOf(int value) { return QByteArray(reinterpret_cast<const char*>(&value), sizeof(value)); }
+
 	bool titleShowsFile(const QString& fileName) { return window().windowTitle().endsWith(fileName); }
 };
 
 } // namespace
-
-static QByteArray bytesOf(int value)
-{
-	return QByteArray(reinterpret_cast<const char*>(&value), sizeof(value));
-}
 
 TEST_CASE_METHOD(ListFixture, "Image ids lead to their places in the list", "[list]")
 {
@@ -236,19 +248,14 @@ TEST_CASE_METHOD(ListFixture, "Choosing a display mode keeps the selection", "[l
 	CHECK(changer().image(2).stretchMode() == TILED);
 }
 
-TEST_CASE_METHOD(ListFixture, "Display modes in list files keep their numbers and unknown ones load as Fit", "[list][displaymode]")
+TEST_CASE_METHOD(ListFixture, "Display modes in list files of version 1 keep their numbers and unknown ones load as Fit", "[list][displaymode]")
 {
-	addImages({ "a" });
-	REQUIRE(changer().saveList(path("list.wil")));
-	// The mode is stored last
-	const QByteArray withoutMode = readFile("list.wil").chopped(sizeof(int));
-
 	// 2 was "Default" in old versions
 	const auto [number, mode] = GENERATE(table<int, WPOPTIONS>({
 		{ 0, CENTERED }, { 1, FIT }, { 2, FIT }, { 3, FILL }, { 4, STRETCHED }, { 5, TILED }, { 6, FIT }, { -1, FIT }
 	}));
 	CAPTURE(number);
-	writeFile("list.wil", withoutMode + bytesOf(number));
+	writeFile("list.wil", version1Entry("a", { 8, 8, 100 }, number));
 	REQUIRE(changer().loadList(path("list.wil")));
 	CHECK(changer().image(0).stretchMode() == mode);
 	CHECK_FALSE(changer().isListModified());
@@ -256,37 +263,121 @@ TEST_CASE_METHOD(ListFixture, "Display modes in list files keep their numbers an
 
 TEST_CASE_METHOD(ListFixture, "A list file of version 1 is loaded and the next save converts it", "[list]")
 {
-	const auto recordStart = [this](const QString& name, int width, int height, int fileSize) {
-		const QByteArray imageFile = imagePath(name).toUtf8();
-		return bytesOf(int(imageFile.size())) + imageFile + bytesOf(width) + bytesOf(height) + bytesOf(fileSize);
-	};
-	const QByteArray first = recordStart("a", 1920, 1080, 300'000);
-	const QByteArray second = recordStart("картинка", 640, 480, 50'000);
-	const QByteArray unusedImageFormat = bytesOf(7);
-	const QByteArray version1 = first + unusedImageFormat + bytesOf(TILED) + second + unusedImageFormat + bytesOf(2);
-	const QByteArray version2 = "WIL2" + first + bytesOf(TILED) + second + bytesOf(FIT);
+	const QByteArray version1 = version1Entry("a", { 1920, 1080, 300'000 }, TILED) + version1Entry("картинка", { 640, 480, 50'000 }, FIT);
+	const QByteArray version2 = Header
+		+ R"({"fileSize":300000,"height":1080,"mode":"tile","path":")" + imagePath("a").toUtf8() + R"(","width":1920})" + '\n'
+		+ R"({"fileSize":50000,"height":480,"mode":"fit","path":")" + imagePath("картинка").toUtf8() + R"(","width":640})" + '\n';
 
 	const auto checkList = [this] {
 		CHECK(listedImages() == QStringList{ "a", "картинка" });
 		CHECK(changer().image(0).params() == ImgParams{ 1920, 1080, 300'000, TILED });
-		CHECK(changer().image(1).params() == ImgParams{ 640, 480, 50'000, FIT }); // 2 was "Default" in old versions
+		CHECK(changer().image(1).params() == ImgParams{ 640, 480, 50'000, FIT });
+		CHECK_FALSE(changer().isListModified());
 	};
 
 	writeFile("list.wil", version1);
-	REQUIRE(changer().loadList(path("list.wil")));
+	CHECK(changer().loadList(path("list.wil")) == 0);
 	checkList();
-	CHECK_FALSE(changer().isListModified());
 	CHECK(readFile("list.wil") == version1);
 
 	REQUIRE(changer().saveList(path("list.wil")));
 	CHECK(readFile("list.wil") == version2);
-	REQUIRE(changer().loadList(path("list.wil")));
+	CHECK(changer().loadList(path("list.wil")) == 0);
 	checkList();
 
 	writeFile("short.wil", version1.chopped(1));
-	REQUIRE(changer().loadList(path("short.wil")));
+	CHECK(changer().loadList(path("short.wil")) == 1);
 	CHECK(listedImages() == QStringList{ "a" });
 	CHECK(changer().isListModified());
+}
+
+TEST_CASE_METHOD(ListFixture, "A list file of version 1 that starts with a brace is recognized", "[list]")
+{
+	// The path's length is the first byte
+	const QByteArray imageFile = "C:/" + QByteArray('{' - 3, 'a');
+	writeFile("list.wil", bytesOf('{') + imageFile + bytesOf(8) + bytesOf(8) + bytesOf(100) + bytesOf(7) + bytesOf(FIT));
+	REQUIRE(readFile("list.wil").startsWith('{'));
+	CHECK(changer().loadList(path("list.wil")) == 0);
+	REQUIRE(changer().numImages() == 1);
+	CHECK(changer().image(0).imageFilePath() == QString(imageFile));
+}
+
+TEST_CASE_METHOD(ListFixture, "Every display mode is stored by its name", "[list][displaymode]")
+{
+	const auto [mode, name] = GENERATE(table<WPOPTIONS, const char*>({
+		{ CENTERED, "center" }, { FIT, "fit" }, { FILL, "fill" }, { STRETCHED, "stretch" }, { TILED, "tile" }
+	}));
+	CAPTURE(name);
+	addImages({ "a" });
+	changer().setStretchMode(0, mode);
+	REQUIRE(changer().saveList(path("list.wil")));
+	CHECK(readFile("list.wil").contains(QByteArray(R"("mode":")") + name + '"'));
+	REQUIRE(changer().loadList(path("list.wil")));
+	CHECK(changer().image(0).stretchMode() == mode);
+}
+
+TEST_CASE_METHOD(ListFixture, "A list file edited by hand or by a later version of the app is loaded", "[list]")
+{
+	addImages({ "a" }); // Creates the file
+	const ImgParams paramsOfFile = changer().image(0).params();
+	const QByteArray a = imagePath("a").toUtf8();
+
+	const std::vector<std::tuple<const char*, QByteArray, ImgParams>> files{
+		{ "Unknown fields", R"({"format":"image list","later":1,"version":2})" "\n" R"({"later":{"x":[1]},"path":")" + a + R"(","width":10,"height":20,"fileSize":30,"mode":"tile"})", ImgParams{ 10, 20, 30, TILED } },
+		{ "An unknown mode", Header + R"({"path":")" + a + R"(","width":10,"height":20,"fileSize":30,"mode":"later"})", ImgParams{ 10, 20, 30, FIT } },
+		{ "Only the path", Header + R"({"path":")" + a + R"("})", paramsOfFile },
+		{ "No size", Header + R"({"mode":"fill","path":")" + a + R"(","width":10})", ImgParams{ paramsOfFile._width, paramsOfFile._height, paramsOfFile._fileSize, FILL } },
+		{ "Windows line ends, a byte order mark and empty lines", "\xEF\xBB\xBF" + Header.chopped(1) + "\r\n\r\n" R"({"path":")" + a + R"("})" "\r\n \r\n", paramsOfFile },
+	};
+	for (const auto& [difference, contents, params] : files)
+	{
+		INFO(difference);
+		writeFile("list.wil", contents);
+		CHECK(changer().loadList(path("list.wil")) == 0);
+		CHECK(listedImages() == QStringList{ "a" });
+		CHECK(changer().image(0).params() == params);
+		CHECK_FALSE(changer().isListModified());
+	}
+
+	// No sizes, and no image file to read them from
+	writeFile("list.wil", Header + R"({"path":")" + imagePath("missing").toUtf8() + R"("})");
+	CHECK(changer().loadList(path("list.wil")) == 0);
+	CHECK(listedImages() == QStringList{ "missing" });
+	CHECK(window().findChild<QTreeWidget*>("_imageList")->topLevelItem(0)->text(BppColumn).isEmpty());
+}
+
+TEST_CASE_METHOD(ListFixture, "Damaged entries of a list file are skipped and reported", "[list][restart]")
+{
+	addImages({ "a", "b", "c" });
+	REQUIRE(changer().saveList(path("list.wil")));
+	QList<QByteArray> lines = readFile("list.wil").split('\n');
+	REQUIRE(lines.size() == 5); // The header, the images, and nothing after the last line end
+	lines[2].chop(3);
+	lines.insert(3, R"({"path":""})");
+	lines.insert(4, "[]");
+	writeFile("damaged.wil", lines.join('\n'));
+
+	dropOnWindow(path("damaged.wil"));
+	CHECK(dialogs.takeNumMessageBoxes() == 1);
+	CHECK(listedImages() == QStringList{ "a", "c" });
+	CHECK(titleShowsFile("damaged.wil"));
+	CHECK(titleShowsUnsavedMark());
+
+	restartApp();
+	CHECK(dialogs.takeNumMessageBoxes() == 0); // The window is not open yet
+	CHECK(listedImages() == QStringList{ "a", "c" });
+	const auto statusTexts = [this] {
+		QStringList texts;
+		for (const QLabel* label : window().statusBar()->findChildren<QLabel*>())
+			texts.push_back(label->text());
+		return texts.join('|');
+	};
+	CHECK(statusTexts().contains("skipped in the image list: 3"));
+
+	writeFile("damaged.wil", "garbage");
+	restartApp();
+	CHECK(changer().numImages() == 0);
+	CHECK(statusTexts().contains("Failed to load the image list"));
 }
 
 TEST_CASE_METHOD(ListFixture, "Cancelling Save As keeps the list's file and the unsaved mark", "[list]")
@@ -385,10 +476,14 @@ TEST_CASE_METHOD(ListFixture, "A damaged list file is reported and does not repl
 	const QByteArray good = readFile("good.wil");
 
 	const std::vector<std::pair<const char*, QByteArray>> damagedFiles{
-		{ "A path length too large, at the start", bytesOf(0x7fffffff) + "garbage" },
-		{ "A negative path length, after good entries", good + bytesOf(-5) + "garbage" },
-		{ "Cut short in the first entry", good.left(12) },
-		{ "An unknown format version", "WIL3" + good.sliced(4) },
+		{ "Not a list", "garbage" },
+		{ "Shorter than the shortest list", "{" },
+		{ "Another kind of JSON file", R"({"version":2})" "\n" + good },
+		{ "All entries are damaged", Header + "garbage\ngarbage\n" },
+		{ "A later version", QByteArray(good).replace(R"("version":2)", R"("version":3)") },
+		{ "Version 1 with a path length too large", bytesOf(32767 * 3 + 1) + "garbage" },
+		{ "Version 1 with a damaged path length after a good entry", version1Entry("a", { 8, 8, 100 }, FIT) + bytesOf(-5) + "garbage" },
+		{ "Version 1 cut short in the first entry", version1Entry("a", { 8, 8, 100 }, FIT).left(12) },
 	};
 	for (const auto& [damage, contents] : damagedFiles)
 	{
@@ -409,7 +504,7 @@ TEST_CASE_METHOD(ListFixture, "A list file cut short loads its complete entries 
 	REQUIRE(changer().saveList(path("list.wil")));
 	writeFile("short.wil", readFile("list.wil").chopped(10));
 
-	CHECK(changer().loadList(path("short.wil")));
+	CHECK(changer().loadList(path("short.wil")) == 1);
 	CHECK(listedImages() == QStringList{ "a", "b" });
 	CHECK(changer().isListModified());
 }

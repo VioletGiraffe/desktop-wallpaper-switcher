@@ -36,8 +36,9 @@ QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* 
 	setText(FileNameColumn, img.imageFileName());
 	setToolTip(FileNameColumn, QDir::toNativeSeparators(img.imageFilePath())); // The column cuts long names
 
-	const double bpp = img.params()._fileSize * 8 / double (img.params()._width * img.params()._height);
-	setText(BppColumn, QString::number(bpp, 'f', 2));
+	// Without a size if the list file has none and the image file is missing
+	if (const double numPixels = double(img.params()._width) * img.params()._height; numPixels > 0)
+		setText(BppColumn, QString::number(img.params()._fileSize * 8.0 / numPixels, 'f', 2));
 
 	setText(DimensionsColumn, QString("%1x%2").arg(img.params()._width).arg(img.params()._height));
 	setData(DimensionsColumn, Qt::UserRole, img.params()._width * img.params()._height);	// This wallpaper's resolution

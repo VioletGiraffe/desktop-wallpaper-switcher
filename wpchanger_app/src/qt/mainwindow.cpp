@@ -19,6 +19,7 @@ DISABLE_COMPILER_WARNINGS
 #include "ui_mainwindow.h"
 
 #include <QCloseEvent>
+#include <QDir>
 #include <QFileDialog>
 #include <QTreeView>
 #include <QUrl>
@@ -45,6 +46,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -59,6 +61,11 @@ static void fitColumnsToSampleRow(QTreeWidget* list)
 	for (int column = 0; column < list->columnCount(); ++column)
 		list->resizeColumnToContents(column);
 	// The destructor of sampleRow removes it from the list
+}
+
+static QString damagedEntriesMessage(size_t numEntries)
+{
+	return QString("Damaged entries skipped in the image list: %1").arg(numEntries);
 }
 
 static QIcon appIconForTray()
@@ -194,8 +201,11 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	const QString listFileName(CSettings().value(SETTINGS_IMAGE_LIST_FILE).toString());
 	if (!listFileName.isEmpty())
 	{
-		if (_wpChanger.loadList(listFileName))
+		if (const std::optional<size_t> numDamagedEntries = _wpChanger.loadList(listFileName))
 		{
+			if (*numDamagedEntries > 0)
+				setStatusBarMessage(damagedEntriesMessage(*numDamagedEntries));
+
 			_currentListFileName = listFileName;
 			updateWindowTitle();
 
@@ -205,6 +215,8 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 			if (CSettings().value(SETTINGS_START_SWITCHING_ON_STARTUP, SETTINGS_DEFAULT_AUTOSTART).toBool())
 				_wpChanger.startSwitchingWithSavedCountdown();
 		}
+		else
+			setStatusBarMessage("Failed to load the image list " + QDir::toNativeSeparators(listFileName));
 	}
 	else
 		_statusBarMsgLabel.setText("Start by dragging and dropping images");
@@ -674,13 +686,16 @@ void MainWindow::openImageList(const QString& filename)
 		return;
 
 	setStatusBarMessage("");
-	if (!_wpChanger.loadList(filename))
+	const std::optional<size_t> numDamagedEntries = _wpChanger.loadList(filename);
+	if (!numDamagedEntries)
 	{
-		QMessageBox::information(this, "Error loading image list", "Error occurred while trying to load image list. The file is either inaccessible or corrupt.");
+		QMessageBox::information(this, "Error loading image list", "Error occurred while trying to load image list. The file is inaccessible, corrupt, or was saved by a newer version of the app.");
 		return;
 	}
 
 	setCurrentListFile(filename);
+	if (*numDamagedEntries > 0)
+		QMessageBox::warning(this, "Damaged image list", damagedEntriesMessage(*numDamagedEntries) + "\n\nSaving the list removes them from the file.");
 }
 
 void MainWindow::setCurrentListFile(const QString& filename)

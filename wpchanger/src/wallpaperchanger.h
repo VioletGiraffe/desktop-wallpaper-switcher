@@ -14,6 +14,7 @@ DISABLE_COMPILER_WARNINGS
 RESTORE_COMPILER_WARNINGS
 
 #include <map>
+#include <optional>
 
 struct WallpaperWatcher {
 	virtual void wallpaperChanged(size_t) {}
@@ -62,9 +63,9 @@ public:
 	// Whether the list has changed since it was last saved or loaded
 	bool isListModified() const;
 	bool saveList(const QString& filename);
-	// The current list stays unchanged on failure.
+	// See ImageList::loadList()
 	// Restores the saved current wallpaper and the place in the switching order, if the list has these images. Does not set the wallpaper.
-	bool loadList(const QString& filename);
+	std::optional<size_t> loadList(const QString& filename);
 
 
 // Settings

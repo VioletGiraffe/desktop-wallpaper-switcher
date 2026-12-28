@@ -184,14 +184,15 @@ bool WallpaperChanger::saveList(const QString &filename)
 	return _imageList.saveList(filename);
 }
 
-bool WallpaperChanger::loadList(const QString &filename)
+std::optional<size_t> WallpaperChanger::loadList(const QString &filename)
 {
 	// Read before loading, which overwrites them
 	const QString currentPath = CSettings().value(SETTINGS_CURRENT_WALLPAPER).toString();
 	const QString nextPath = CSettings().value(SETTINGS_NEXT_WALLPAPER).toString();
 
-	if (!_imageList.loadList(filename))
-		return false;
+	const std::optional<size_t> numDamagedEntries = _imageList.loadList(filename);
+	if (!numDamagedEntries)
+		return {};
 
 	if (const size_t currentIndex = indexByPath(currentPath); currentIndex != invalid_index)
 	{
@@ -204,7 +205,7 @@ bool WallpaperChanger::loadList(const QString &filename)
 		_nextIndexInOrder = nextIndex;
 
 	savePosition();
-	return true;
+	return numDamagedEntries;
 }
 
 void WallpaperChanger::savePosition() const
