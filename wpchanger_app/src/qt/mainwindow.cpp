@@ -32,8 +32,10 @@ DISABLE_COMPILER_WARNINGS
 #include <QDesktopServices>
 #include <QMenu>
 #include <QScopedValueRollback>
+#include <QScreen>
 #include <QSessionManager>
 #include <QStandardPaths>
+#include <QStyle>
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
@@ -62,7 +64,13 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	_duplicateFileSearch(wpChanger)
 {
 	ui->setupUi(this);
-	enablePersistence(this, "MainWindow");
+
+	// The default size is half the screen, but wide enough to show a part of the "Folder" column
+	const QRect screenArea = screen()->availableGeometry();
+	const QSize defaultSize = (screenArea.size() / 2).expandedTo(QSize(960, 550)).boundedTo(screenArea.size());
+	resize(defaultSize);
+	move(QStyle::alignedRect(Qt::LeftToRight, Qt::AlignCenter, defaultSize, screenArea).topLeft()); // Places the frame: the title bar stays on the screen
+	enablePersistence(this, "MainWindow", CPersistenceEnabler::Delayed{ true }, CPersistenceEnabler::SetDefaultSize{ false });
 
 	_trayIcon.setParent(this);
 	_trayIcon.show();

@@ -21,6 +21,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QMimeData>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScreen>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStatusBar>
@@ -31,6 +32,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QWindow>
 RESTORE_COMPILER_WARNINGS
 
+#include <algorithm>
 #include <functional>
 #include <set>
 #include <string>
@@ -85,6 +87,15 @@ TEST_CASE_METHOD(AppFixture, "Minimizing the main window hides it in the tray", 
 		CHECK(window().isVisible());
 		CHECK_FALSE(window().isMinimized());
 	}
+}
+
+TEST_CASE_METHOD(AppFixture, "Without a stored layout the main window is at least 960 wide if the screen is", "[window]")
+{
+	window().show();
+	QCoreApplication::processEvents();
+	const QSize screenSize = window().screen()->availableGeometry().size();
+	CHECK(window().width() == std::min(std::max(960, screenSize.width() / 2), screenSize.width()));
+	CHECK(window().height() <= screenSize.height());
 }
 
 TEST_CASE_METHOD(AppFixture, "The main window's layout is the same after a restart", "[window][restart]")
