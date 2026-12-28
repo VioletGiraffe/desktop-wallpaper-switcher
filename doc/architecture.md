@@ -38,6 +38,9 @@ The app looks the same on every platform: Qt's Fusion style with the colours and
 system is. `installTheme()` applies them, and again whenever the system's setting changes. In a high contrast mode the system's own colours
 are used, without the stylesheet.
 
+The icons are single-colour SVGs in `resources/theme`, drawn in the theme's colours: `themeIcon()` for actions, `themeIconUrl()` (qtutils) in
+the stylesheet.
+
 The rows of the image list and the tiles of the image browser are painted by delegates (`ImageListDelegate`, `TileDelegate`), not by the
 stylesheet.
 

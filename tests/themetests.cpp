@@ -6,10 +6,12 @@
 
 DISABLE_COMPILER_WARNINGS
 #include <QAbstractItemView>
+#include <QAction>
 #include <QApplication>
 #include <QColor>
 #include <QCoreApplication>
 #include <QFile>
+#include <QIcon>
 #include <QImage>
 #include <QListWidget>
 #include <QPalette>
@@ -125,5 +127,41 @@ TEST_CASE_METHOD(ThemeFixture, "The row of the current wallpaper is painted in t
 		REQUIRE(changer().setWallpaper(indexOf("b")));
 		CHECK_FALSE(showsAccent(0));
 		CHECK(showsAccent(1));
+	}
+}
+
+// The color of the icon's lines. Invalid if nothing is drawn.
+static QColor iconColor(const QIcon& icon, QIcon::State state)
+{
+	const QImage pixels = icon.pixmap(QSize(48, 48), QIcon::Normal, state).toImage();
+	for (int y = 0; y < pixels.height(); ++y)
+		for (int x = 0; x < pixels.width(); ++x)
+			if (pixels.pixelColor(x, y).alpha() == 255)
+				return pixels.pixelColor(x, y);
+	return {};
+}
+
+TEST_CASE_METHOD(ThemeFixture, "The icons of actions have the text color and follow a change of the theme", "[theme]")
+{
+	for (const bool dark : { false, true })
+	{
+		applyTheme(dark);
+		CAPTURE(dark);
+
+		int numIcons = 0;
+		for (const QAction* action : window().findChildren<QAction*>())
+		{
+			if (action->icon().isNull())
+				continue;
+
+			++numIcons;
+			CAPTURE(action->objectName());
+			CHECK(iconColor(action->icon(), QIcon::Off) == QApplication::palette().color(QPalette::ButtonText));
+		}
+		CHECK(numIcons == 7);
+
+		// On the accent color of a checked button
+		const QColor checkedColor = iconColor(window().findChild<QAction*>("actionStart_switching")->icon(), QIcon::On);
+		CHECK(ColorUtils::contrastRatio(checkedColor, QApplication::palette().color(QPalette::Accent)) >= 4.4);
 	}
 }

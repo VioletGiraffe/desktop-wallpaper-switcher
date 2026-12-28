@@ -2,6 +2,7 @@
 #include "settings.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QAction>
 #include <QSettings>
 RESTORE_COMPILER_WARNINGS
 
@@ -220,4 +221,27 @@ TEST_CASE_METHOD(AppFixture, "Random switching goes back through the history", "
 	changer().previousWallpaper();
 	CHECK(currentImage() == previous);
 	CHECK(switchToNext(1) == QStringList{ current });
+}
+
+TEST_CASE_METHOD(AppFixture, "The Start Switching action is checked while the app switches", "[switching][window]")
+{
+	const auto start = [this] { return window().findChild<QAction*>("actionStart_switching"); };
+	QAction* stop = window().findChild<QAction*>("actionStop_Switching");
+	CHECK_FALSE(start()->isChecked());
+
+	start()->trigger();
+	CHECK(start()->isChecked());
+	start()->trigger();
+	CHECK(start()->isChecked());
+
+	stop->trigger();
+	CHECK_FALSE(start()->isChecked());
+	stop->trigger();
+	CHECK_FALSE(start()->isChecked());
+
+	addImages({ "a" });
+	saveAsActiveList();
+	QSettings().setValue(SETTINGS_START_SWITCHING_ON_STARTUP, true);
+	restartApp();
+	CHECK(start()->isChecked());
 }

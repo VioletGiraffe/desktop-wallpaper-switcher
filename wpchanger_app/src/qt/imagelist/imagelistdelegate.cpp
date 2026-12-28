@@ -75,6 +75,13 @@ QSize ImageListDelegate::sizeHint(const QStyleOptionViewItem& option, const QMod
 	return QStyledItemDelegate::sizeHint(option, index) + QSize(0, 6);
 }
 
+void ImageListDelegate::initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const
+{
+	QStyledItemDelegate::initStyleOption(option, index);
+	if (index.column() == FileNameColumn && index.siblingAtColumn(0).data(CurrentWallpaperRole).toBool())
+		option->font.setBold(true);
+}
+
 void ImageListDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
 {
 	QStyleOptionViewItem cell = option;

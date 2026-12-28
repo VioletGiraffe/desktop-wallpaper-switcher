@@ -18,6 +18,8 @@ RESTORE_COMPILER_WARNINGS
 struct WallpaperWatcher {
 	virtual void wallpaperChanged(size_t) {}
 	virtual void timeToNextSwitch(size_t) {}
+	// After every start and stop, also if nothing changed
+	virtual void switchingStateChanged(bool /*active*/) {}
 	virtual void listChanged(size_t) {}
 	virtual void listCleared() {}
 	// Image files must not be open between these two calls: Windows neither moves nor deletes an open file

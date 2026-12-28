@@ -113,6 +113,7 @@ private slots:
 	void wallpaperChanged(size_t index) override;
 	// Time until next switch
 	void timeToNextSwitch(size_t seconds) override;
+	void switchingStateChanged(bool active) override;
 
 private:
 	// Replaces the selection: an image that was already selected may be the one to keep when the user deletes the selected ones

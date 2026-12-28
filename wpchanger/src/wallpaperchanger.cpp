@@ -351,6 +351,7 @@ void WallpaperChanger::startSwitching ()
 {
 	startCountdown(interval());
 	_qTimer.start();
+	invokeCallback(&WallpaperWatcher::switchingStateChanged, true);
 }
 
 void WallpaperChanger::startSwitchingWithSavedCountdown()
@@ -359,11 +360,13 @@ void WallpaperChanger::startSwitchingWithSavedCountdown()
 	// The interval may have been shortened since
 	startCountdown(std::clamp(savedSecondsLeft, 0, interval()));
 	_qTimer.start();
+	invokeCallback(&WallpaperWatcher::switchingStateChanged, true);
 }
 
 void WallpaperChanger::stopSwitching ()
 {
 	_qTimer.stop();
+	invokeCallback(&WallpaperWatcher::switchingStateChanged, false);
 }
 
 bool WallpaperChanger::nextWallpaper()

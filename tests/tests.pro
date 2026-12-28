@@ -1,7 +1,7 @@
 TEMPLATE = app
 TARGET   = WallpaperSwitcherTests
 
-QT = core gui widgets
+QT = core gui widgets svg
 QT += core-private # qtutils' theme/cthemeiconhandler.h
 linux*: QT += dbus # qtutils' utils/filemanager.cpp
 

@@ -8,6 +8,7 @@
 #include "settingsdialog.h"
 #include "settings.h"
 #include "settings/csettings.h"
+#include "theme.h"
 #include "assert/advanced_assert.h"
 #include "logger/scopedapplicationlog.h"
 #include "timing/ctimeelapsed.h"
@@ -123,6 +124,14 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(ui->actionReport_a_Bug, &QAction::triggered, this, &MainWindow::reportBug);
 	connect(ui->action_About, &QAction::triggered, this, &MainWindow::onActionAboutTriggered);
 
+	ui->actionPrevious_Wallpaper->setIcon(themeIcon("previous"));
+	ui->actionNext_wallpaper->setIcon(themeIcon("next"));
+	ui->actionStop_Switching->setIcon(themeIcon("stop"));
+	ui->actionStart_switching->setIcon(themeIcon("start"));
+	ui->actionRemove_Current_Image_from_List->setIcon(themeIcon("remove-from-list"));
+	ui->actionDelete_Current_Wallpaper_From_Disk->setIcon(themeIcon("trash"));
+	ui->actionDelete_Current_Wallpaper_And_Switch_To_Next->setIcon(themeIcon("trash-and-next"));
+
 	connect(ui->actionPrevious_Wallpaper, &QAction::triggered, this, &MainWindow::previousWallpaper);
 	connect(ui->actionNext_wallpaper, &QAction::triggered, this, &MainWindow::nextWallpaper);
 	connect(ui->actionStop_Switching, &QAction::triggered, this, &MainWindow::stopSwitching);
@@ -131,8 +140,6 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(ui->actionRemove_Current_Image_from_List, &QAction::triggered, this, &MainWindow::removeCurrentWp);
 	connect(ui->actionDelete_Current_Wallpaper_From_Disk, &QAction::triggered, this, &MainWindow::deleteCurrentWp);
 	connect(ui->actionDelete_Current_Wallpaper_And_Switch_To_Next, &QAction::triggered, this, &MainWindow::deleteCurrentAndSwitchToNext);
-
-	ui->actionStart_switching->setChecked(CSettings().value(SETTINGS_START_SWITCHING_ON_STARTUP, SETTINGS_DEFAULT_AUTOSTART).toBool());
 
 	_imageListFilterDialog.setParent(ui->_imageList);
 	_imageListFilterDialog.hide();
@@ -782,4 +789,10 @@ void MainWindow::timeToNextSwitch(size_t seconds)
 	seconds -= min * 60;
 	const int hr = int (seconds / 3600);
 	_statusBarTimeToSwitchLabel.setText(QString("%1:%2:%3").arg(hr, 2, 10, QChar('0') ).arg(min, 2, 10, QChar('0')).arg(sec, 2, 10, QChar('0')));
+}
+
+void MainWindow::switchingStateChanged(bool active)
+{
+	// Also needed if the state is the same: a click on the checked action has unchecked it
+	ui->actionStart_switching->setChecked(active);
 }

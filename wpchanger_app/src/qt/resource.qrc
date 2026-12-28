@@ -1,16 +1,14 @@
 <RCC>
-    <qresource prefix="/icons">
-        <file>resources/delete.png</file>
-        <file>resources/next.png</file>
-        <file>resources/previous.png</file>
-        <file>resources/remove.png</file>
-        <file>resources/start.png</file>
-        <file>resources/stop.png</file>
-        <file>resources/trash.png</file>
-    </qresource>
     <qresource prefix="/theme">
         <file alias="arrow-down.svg">resources/theme/arrow-down.svg</file>
         <file alias="arrow-up.svg">resources/theme/arrow-up.svg</file>
         <file alias="check.svg">resources/theme/check.svg</file>
+        <file alias="next.svg">resources/theme/next.svg</file>
+        <file alias="previous.svg">resources/theme/previous.svg</file>
+        <file alias="remove-from-list.svg">resources/theme/remove-from-list.svg</file>
+        <file alias="start.svg">resources/theme/start.svg</file>
+        <file alias="stop.svg">resources/theme/stop.svg</file>
+        <file alias="trash.svg">resources/theme/trash.svg</file>
+        <file alias="trash-and-next.svg">resources/theme/trash-and-next.svg</file>
     </qresource>
 </RCC>

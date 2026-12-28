@@ -4,6 +4,7 @@
 #include "theme/colorutils.h"
 #include "theme/cstylesheettokens.h"
 #include "theme/cthemeiconhandler.h"
+#include "theme/ctintedsvgiconengine.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QAccessibilityHints>
@@ -21,6 +22,9 @@ struct Theme
 	CBasePalette palette;
 	QColor toolBarBg;
 };
+
+// On the accent color, which marks checked buttons. Not in QPalette. Invalid: the system's colors are in use, which have no such mark.
+QColor s_checkedIconColor;
 
 } // namespace
 
@@ -71,6 +75,7 @@ QMenuBar::item:selected, QMenuBar::item:pressed { background: @selectionBg@; col
 QMenu { background: @surface@; color: @text@; border: 1px solid @border@; padding: 4px; }
 QMenu::item { padding: 5px 24px 5px 12px; border-radius: 6px; }
 QMenu::icon { left: 7px; }
+QMenu::icon:checked { background: @accent@; border-radius: 4px; }
 QMenu::item:selected { background: @selectionBg@; color: @selectionFg@; }
 QMenu::item:disabled { background: transparent; color: @textDisabled@; }
 QMenu::separator { height: 1px; background: @border@; margin: 4px 6px; }
@@ -80,6 +85,8 @@ QToolBar::separator { background: @border@; width: 1px; margin: 5px 4px; }
 QToolButton { background: @button@; border: 1px solid @buttonBorder@; border-radius: 8px; padding: 5px; }
 QToolButton:hover { background: @buttonHover@; }
 QToolButton:pressed { background: @buttonPressed@; }
+QToolButton:checked { background: @accent@; border-color: @accent@; }
+QToolButton:checked:hover { background: @accentHover@; }
 
 QStatusBar { background: @windowBg@; border-top: 1px solid @border@; }
 QStatusBar::item { border: none; }
@@ -166,6 +173,7 @@ void applyTheme(bool dark)
 {
 	Theme theme = dark ? darkTheme() : lightTheme();
 	theme.palette = resolvedPalette(theme.palette);
+	s_checkedIconColor = theme.palette.accentFg;
 
 	qApp->setPalette(qtPaletteFor(theme.palette));
 	// After the palette: a widget under a stylesheet gets a new palette only when the stylesheet is applied
@@ -178,11 +186,18 @@ static void applySystemTheme()
 	if (hints->accessibility()->contrastPreference() == Qt::ContrastPreference::HighContrast)
 	{
 		// The colours are the user's own then
+		s_checkedIconColor = {};
 		qApp->setPalette(QPalette());
 		qApp->setStyleSheet({});
 	}
 	else
 		applyTheme(hints->colorScheme() == Qt::ColorScheme::Dark);
+}
+
+QIcon themeIcon(const QString& name)
+{
+	const auto color = [] { return QApplication::palette().color(QPalette::ButtonText); };
+	return tintedSvgIcon(":/theme/" + name + ".svg", color, [color] { return s_checkedIconColor.isValid() ? s_checkedIconColor : color(); });
 }
 
 void installTheme()

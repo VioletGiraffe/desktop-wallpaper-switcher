@@ -10,7 +10,7 @@ QMAKE_TARGET_DESCRIPTION = Wallpaper Switcher
 QMAKE_TARGET_COMPANY     = VioletGiraffe
 QMAKE_TARGET_COPYRIGHT   = VioletGiraffe
 
-QT = core gui widgets
+QT = core gui widgets svg
 QT += core-private # qtutils' theme/cthemeiconhandler.h
 linux*: QT += dbus # qtutils' utils/filemanager.cpp
 
