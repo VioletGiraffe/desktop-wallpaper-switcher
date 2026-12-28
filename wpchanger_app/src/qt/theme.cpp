@@ -13,6 +13,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QPalette>
 #include <QString>
 #include <QStyleHints>
+#include <QtResource>
 RESTORE_COMPILER_WARNINGS
 
 namespace {
@@ -202,6 +203,9 @@ QIcon themeIcon(const QString& name)
 
 void installTheme()
 {
+	// Registers resource.qrc: the linker leaves out resources in a static library that nothing refers to
+	Q_INIT_RESOURCE(resource);
+
 	// Serves the icons in the stylesheet, as long as the application runs
 	static const CThemeIconHandler iconHandler(":/theme");
 

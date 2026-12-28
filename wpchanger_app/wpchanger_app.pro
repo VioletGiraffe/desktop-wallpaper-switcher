@@ -13,7 +13,6 @@ QMAKE_TARGET_COMPANY     = VioletGiraffe
 QMAKE_TARGET_COPYRIGHT   = VioletGiraffe
 
 QT = core gui widgets svg
-QT += core-private # qtutils' theme/cthemeiconhandler.h
 linux*: QT += dbus # qtutils' utils/filemanager.cpp
 
 include(../global.pri)
@@ -26,24 +25,11 @@ INCLUDEPATH += \
 	../cpputils \
 	../cpp-template-utils
 
-HEADERS += \
-	$$files(src/qt/*.h) \
-	$$files(src/qt/imagelist/*.h) \
-	$$files(src/qt/thumbnailwidget/*.h)
-
-SOURCES += \
-	$$files(src/qt/*.cpp) \
-	$$files(src/qt/imagelist/*.cpp) \
-	$$files(src/qt/thumbnailwidget/*.cpp)
-
-FORMS += \
-	$$files(src/qt/*.ui) \
-	$$files(src/qt/imagelist/*.ui)
-
-RESOURCES += src/qt/resource.qrc
+# wpchanger_ui builds the sources in src/qt
+SOURCES += src/main.cpp
 
 # GNU ld resolves left to right: each library precedes the ones it uses
-LIBS += -L$${DESTDIR} -lwpchanger -limage -lqtutils -lcpputils
+LIBS += -L$${DESTDIR} -lwpchanger_ui -lwpchanger -limage -lqtutils -lcpputils
 # Unix only: MSBuild tracks link inputs itself
-mac* | linux*: PRE_TARGETDEPS += $${DESTDIR}/libwpchanger.a $${DESTDIR}/libimage.a $${DESTDIR}/libqtutils.a $${DESTDIR}/libcpputils.a
+mac* | linux*: PRE_TARGETDEPS += $${DESTDIR}/libwpchanger_ui.a $${DESTDIR}/libwpchanger.a $${DESTDIR}/libimage.a $${DESTDIR}/libqtutils.a $${DESTDIR}/libcpputils.a
 include(../cpputils/dependencies.pri)
