@@ -23,20 +23,35 @@ DISABLE_COMPILER_WARNINGS
 #include <QUrl>
 RESTORE_COMPILER_WARNINGS
 
+#include <functional>
 #include <set>
+#include <string>
 
-// True if the app quit
-static bool triggerExit(QAction* exitAction)
+static bool appQuitsAfter(const std::function<void()>& userAction)
 {
 	static constexpr int StillRunning = 77;
 
 	QTimer stillRunningTimer;
 	QObject::connect(&stillRunningTimer, &QTimer::timeout, qApp, [] { QCoreApplication::exit(StillRunning); });
-	QTimer::singleShot(0, exitAction, [&] {
-		exitAction->trigger();
+	QTimer::singleShot(0, qApp, [&] {
+		userAction();
 		stillRunningTimer.start(200);
 	});
 	return QApplication::exec() != StillRunning;
+}
+
+// True if the app quit
+static bool triggerExit(QAction* exitAction)
+{
+	return appQuitsAfter([exitAction] { exitAction->trigger(); });
+}
+
+// The window hides itself after it is shown for the first time
+static void showAndKeepVisible(MainWindow& window)
+{
+	window.show();
+	REQUIRE(waitUntil([&window] { return !window.isVisible(); }));
+	window.show();
 }
 
 TEST_CASE_METHOD(AppFixture, "The main window hides in the tray at the start and stays open when shown again", "[window]")
@@ -146,6 +161,30 @@ TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to
 	CHECK(listedImages() == QStringList{ "missing", "other" });
 }
 
+TEST_CASE_METHOD(AppFixture, "Closing the main window hides it and keeps the app running", "[window][exit]")
+{
+	addImages({ "a" }); // An unsaved change: the app must not ask about it
+	showAndKeepVisible(window());
+	for (int i = 0; i < 2; ++i)
+	{
+		CAPTURE(i);
+		REQUIRE(window().isVisible());
+		CHECK_FALSE(appQuitsAfter([this] { window().close(); }));
+		CHECK_FALSE(window().isVisible());
+		window().show();
+	}
+	CHECK(dialogs.takeNumMessageBoxes() == 0);
+	CHECK(changer().isListModified());
+}
+
+TEST_CASE_METHOD(AppFixture, "A visible main window does not stop the system from quitting the app", "[window][exit]")
+{
+	addImages({ "a" });
+	showAndKeepVisible(window());
+	CHECK(appQuitsAfter([] { QApplication::quit(); }));
+	CHECK(dialogs.takeNumMessageBoxes() == 0); // The question belongs to QGuiApplication::commitDataRequest, which comes earlier
+}
+
 TEST_CASE_METHOD(AppFixture, "Exit without unsaved changes quits without a question", "[window][exit]")
 {
 	CHECK(triggerExit(action("actionExit")));
@@ -155,17 +194,14 @@ TEST_CASE_METHOD(AppFixture, "Exit without unsaved changes quits without a quest
 
 TEST_CASE_METHOD(AppFixture, "Exit asks once about unsaved changes", "[window][exit]")
 {
-	const bool windowVisible = GENERATE(false, true);
-	CAPTURE(windowVisible);
-	if (windowVisible)
-	{
-		window().show();
-		REQUIRE(waitUntil([this] { return !window().isVisible(); }));
-		window().show();
-	}
+	const std::string windowState = GENERATE(as<std::string>{}, "never shown", "visible", "closed");
+	CAPTURE(windowState);
+	if (windowState != "never shown")
+		showAndKeepVisible(window());
+	if (windowState == "closed")
+		window().close();
 	addImages({ "a" });
 
-	// Each section triggers Exit once: a window that has been closed does not get another close event
 	SECTION("Cancel keeps the app running")
 	{
 		dialogs.answer({ QMessageBox::Cancel });

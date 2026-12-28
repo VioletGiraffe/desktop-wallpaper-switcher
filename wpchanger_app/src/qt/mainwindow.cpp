@@ -78,17 +78,11 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(ui->actionFind_duplicate_files_on_disk, &QAction::triggered, this, &MainWindow::findDuplicateFiles);
 	connect(ui->actionFind_duplicate_list_entries, &QAction::triggered, this, &MainWindow::selectDuplicateEntries);
 	connect(ui->actionRemove_Non_Existent_Entries, &QAction::triggered, this, &MainWindow::removeNonExistingEntries);
-	// Not QApplication::quit(): it sends no close event to a window hidden in the tray
-	connect(ui->actionExit, &QAction::triggered, this, &MainWindow::close);
-	// The system is shutting down or logging off. A close event only follows if the window is visible.
+	connect(ui->actionExit, &QAction::triggered, this, &MainWindow::exitApp);
+	// The system is shutting down or logging off. It ends the app without exitApp().
 	connect(qApp, &QGuiApplication::commitDataRequest, this, [this](QSessionManager& sessionManager) {
 		saveGeometryToSettings();
-		if (!_wpChanger.isListModified() || !sessionManager.allowsInteraction())
-			return;
-
-		if (offerToSaveList())
-			_discardConfirmed = _wpChanger.isListModified();
-		else
+		if (_wpChanger.isListModified() && sessionManager.allowsInteraction() && !offerToSaveList())
 			sessionManager.cancel();
 	});
 	connect(ui->action_About, &QAction::triggered, this, &MainWindow::onActionAboutTriggered);
@@ -160,7 +154,6 @@ void MainWindow::updateImageList(bool totalUpdate)
 	disconnect(ui->_imageList, &QTreeWidget::currentItemChanged, this, &MainWindow::onImgSelected);
 	CTimeElapsed stopWatch(true);
 
-	_discardConfirmed = false;
 	updateWindowTitle();
 
 	if (totalUpdate)
@@ -253,7 +246,7 @@ void MainWindow::addImagesFromDirecoryRecursively(const QString& path)
 
 bool MainWindow::offerToSaveList()
 {
-	if (!_wpChanger.isListModified() || _discardConfirmed)
+	if (!_wpChanger.isListModified())
 		return true;
 
 	// The tray menu and the system's shutdown can get here again while the question is open
@@ -304,13 +297,11 @@ void MainWindow::saveGeometryToSettings()
 	s.setValue(SETTINGS_LIST_STATE, ui->_imageList->header()->saveState());
 }
 
-void MainWindow::closeEvent(QCloseEvent *e)
+void MainWindow::exitApp()
 {
 	saveGeometryToSettings();
 	if (offerToSaveList())
 		QApplication::quit();
-	else
-		e->ignore();
 }
 
 // Launch the search UI
@@ -500,7 +491,6 @@ void MainWindow::displayModeChosen(int comboBoxIndex)
 	}
 	ui->_imageList->resizeColumnToContents(DisplayModeColumn);
 
-	_discardConfirmed = false;
 	updateWindowTitle();
 }
 

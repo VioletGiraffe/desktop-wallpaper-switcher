@@ -21,7 +21,7 @@ are untested since the move to Qt 6.12.
   the windows, which it must outlive.
 - `ImageList` - the list, its file format and the deletion of image files. Owned by `WallpaperChanger`, its only user.
 - `MainWindow` - the list and the tray icon. The app lives in the tray, so closing the last window does not quit it: only
-  `MainWindow::closeEvent()` does.
+  `MainWindow::exitApp()` and the system's shutdown do. Both ask about unsaved changes.
 - `ImageBrowserWindow` - thumbnails, only for the tiles in view. The tiles exist only while the window is open.
 - `DuplicateFileSearch` - finds different files with the same contents.
 - `moveImagesToTrashInteractive()` - every deletion the user asks for goes through it.

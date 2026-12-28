@@ -38,7 +38,6 @@ public:
 
 protected:
 	virtual bool event(QEvent * event);
-	virtual void closeEvent(QCloseEvent * e);
 
 private slots:
 	// Launch the search UI
@@ -93,6 +92,8 @@ private slots:
 // Interface
 	void trayIconActivated(QSystemTrayIcon::ActivationReason reason);
 	void restoreWindow();
+	// Quits unless the user cancels the question about unsaved changes
+	void exitApp();
 
 // Key pressed
 	void keyPressEvent(QKeyEvent * e);
@@ -164,8 +165,6 @@ private:
 
 	bool                          _shownBefore = false;
 	bool                          _offeringToSaveList = false;
-	// The user chose to lose the current changes when the system asked to shut down. Reset when the list changes again.
-	bool                          _discardConfirmed = false;
 
 	std::map<qulonglong /*id*/, QtImageListItem* /*item*/> _imageListWidgetItems;
 };
