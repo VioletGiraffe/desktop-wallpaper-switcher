@@ -64,7 +64,7 @@ TEST_CASE_METHOD(AppFixture, "The main window hides in the tray at the start and
 	CHECK(window().isVisible());
 }
 
-TEST_CASE_METHOD(AppFixture, "Files dropped with Shift held are reported as copied and not as moved", "[window]")
+TEST_CASE_METHOD(AppFixture, "Dropped files are reported as copied although a move is proposed", "[window]")
 {
 	addImages({ "a" }); // Creates the file
 	removeImages({ "a" });
@@ -75,13 +75,13 @@ TEST_CASE_METHOD(AppFixture, "Files dropped with Shift held are reported as copi
 	SECTION("The source offers a copy")
 	{
 		const Qt::DropActions actions = Qt::CopyAction | Qt::MoveAction | Qt::LinkAction;
-		QDragEnterEvent enter(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::ShiftModifier);
-		QDragMoveEvent move(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::ShiftModifier);
-		QDropEvent drop(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::ShiftModifier);
-		REQUIRE(drop.proposedAction() == Qt::MoveAction);
+		QDragEnterEvent enter(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::NoModifier);
+		QDragMoveEvent move(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::NoModifier);
+		QDropEvent drop(QPointF(5, 5), actions, &mimeData, Qt::LeftButton, Qt::NoModifier);
 		for (QDropEvent* event : { static_cast<QDropEvent*>(&enter), static_cast<QDropEvent*>(&move), &drop })
 		{
 			CAPTURE(event->type());
+			event->setDropAction(Qt::MoveAction); // Not through the modifier keys: which one proposes a move depends on the platform
 			send(*event);
 			CHECK(event->isAccepted());
 			CHECK(event->dropAction() == Qt::CopyAction);

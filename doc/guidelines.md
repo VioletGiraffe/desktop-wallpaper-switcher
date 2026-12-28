@@ -22,8 +22,8 @@ it, and check afterwards that the images are still in the list.
 ## Deleting files
 
 - Code that selects images for the user replaces the selection, never adds to it: the user may delete everything that is selected.
-- A window that only reads dropped files accepts the drag and the drop as a copy, never with `acceptProposedAction()`: with Shift held that
-  is a move, after which Explorer deletes the originals.
+- A window that only reads dropped files accepts the drag and the drop with `WidgetUtils::acceptDropAsCopy()` (qtutils), never with
+  `acceptProposedAction()`: with Shift held that is a move, after which Explorer deletes the originals.
 - Two paths can lead to the same file, for example with other letter case. Compare files with `std::filesystem::equivalent()`.
 
 ## Tests

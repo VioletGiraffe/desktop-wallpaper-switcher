@@ -8,6 +8,7 @@
 #include "settings/csettings.h"
 #include "assert/advanced_assert.h"
 #include "timing/ctimeelapsed.h"
+#include "widgets/widgetutils.h"
 
 DISABLE_COMPILER_WARNINGS
 #include "ui_mainwindow.h"
@@ -438,23 +439,9 @@ void MainWindow::onImgSelected(QTreeWidgetItem* current, QTreeWidgetItem* /*prev
 	}
 }
 
-// Never as a move, which Shift makes the proposed action: a source such as Explorer deletes the originals after a drop that reports a move.
-// Ignores the event if the source offers no copy.
-static void acceptAsCopy(QDropEvent* event)
-{
-	if (!event->possibleActions().testFlag(Qt::CopyAction))
-	{
-		event->ignore();
-		return;
-	}
-
-	event->setDropAction(Qt::CopyAction);
-	event->accept();
-}
-
 void MainWindow::dropEvent(QDropEvent * de)
 {
-	acceptAsCopy(de);
+	WidgetUtils::acceptDropAsCopy(de);
 	if (!de->isAccepted())
 		return;
 
@@ -483,13 +470,13 @@ void MainWindow::dropEvent(QDropEvent * de)
 void MainWindow::dragEnterEvent(QDragEnterEvent *event)
 {
 	if (event->mimeData()->hasUrls())
-		acceptAsCopy(event);
+		WidgetUtils::acceptDropAsCopy(event);
 }
 
 void MainWindow::dragMoveEvent(QDragMoveEvent *event)
 {
 	// Qt only sends it after dragEnterEvent() has accepted the drag. Shift may be pressed since.
-	acceptAsCopy(event);
+	WidgetUtils::acceptDropAsCopy(event);
 }
 
 void MainWindow::onWPDblClick( QModelIndex )
