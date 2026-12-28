@@ -4,10 +4,9 @@
 #include "mainwindow.h"
 #include "wallpaperchanger.h"
 #include "compiler/compiler_warnings_control.h"
+#include "qtcore_helpers/catch_qt.hpp"
 
 DISABLE_COMPILER_WARNINGS
-#include "3rdparty/catch2/catch.hpp"
-
 #include <QAction>
 #include <QImage>
 #include <QSize>
@@ -18,16 +17,6 @@ RESTORE_COMPILER_WARNINGS
 
 #include <functional>
 #include <memory>
-#include <string>
-
-namespace Catch {
-	template <> struct StringMaker<QString> {
-		static std::string convert(const QString& s) { return '"' + s.toStdString() + '"'; }
-	};
-	template <> struct StringMaker<QSize> {
-		static std::string convert(const QSize& size) { return std::to_string(size.width()) + 'x' + std::to_string(size.height()); }
-	};
-}
 
 // Processes events until the condition holds. False if it still does not after 10 seconds.
 [[nodiscard]] bool waitUntil(const std::function<bool()>& condition);

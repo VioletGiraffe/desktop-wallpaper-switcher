@@ -1,8 +1,7 @@
 #include "dialoganswers.h"
+#include "qtcore_helpers/catch_qt.hpp"
 
 DISABLE_COMPILER_WARNINGS
-#include "3rdparty/catch2/catch.hpp"
-
 #include <QAbstractButton>
 #include <QApplication>
 #include <QFileDialog>
@@ -56,7 +55,7 @@ void DialogAnswers::closeOpenDialog()
 		QAbstractButton* button = nullptr;
 		if (!_answers.empty())
 		{
-			INFO("Message box: " << messageBox->text().toStdString());
+			INFO("Message box: " << messageBox->text());
 			button = messageBox->button(_answers.front());
 			CHECK(button);
 			_answers.pop_front();

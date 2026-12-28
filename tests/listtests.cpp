@@ -162,7 +162,7 @@ TEST_CASE("Files are supported by their extension if Qt can read the format unle
 {
 	for (const QByteArray& format : QImageReader::supportedImageFormats())
 	{
-		CAPTURE(format.toStdString());
+		CAPTURE(format);
 		const bool isForIcons = format == "ico" || format == "cur" || format == "icns";
 		CHECK(WallpaperChanger::isSupportedImageFile("C:/Folder/image." + format) != isForIcons);
 		CHECK(WallpaperChanger::isSupportedImageFile("C:/Folder/image." + format.toUpper()) != isForIcons);
