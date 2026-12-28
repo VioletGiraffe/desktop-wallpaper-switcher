@@ -31,7 +31,7 @@ signals:
 	void progress(size_t numFilesRead, size_t numFiles);
 	// extraCopies: for each set of files with the same contents, the images of all files except the first one.
 	// Empty if the search ended early because another list was loaded.
-	void finished(const std::vector<qulonglong /*ids*/>& extraCopies);
+	void finished(const std::vector<ImageId>& extraCopies);
 
 private:
 	void listCleared() override;
@@ -43,12 +43,12 @@ private:
 	void readFiles(const std::atomic<bool>& cancellationRequested);
 	void onAllFilesRead();
 	// Requires that the thread has been joined
-	void finish(const std::vector<qulonglong>& extraCopies);
+	void finish(const std::vector<ImageId>& extraCopies);
 
 private:
 	struct ImageFile {
 		std::filesystem::path path;
-		std::vector<qulonglong> imageIds; // Several if the list has the same file more than once
+		std::vector<ImageId> imageIds; // Several if the list has the same file more than once
 	};
 
 	WallpaperChanger& _wpChanger;
@@ -60,7 +60,7 @@ private:
 	int _searchNumber = 0;
 
 	// The background thread uses these while it runs: the other functions may access them only when it has been joined
-	std::vector<Image> _images;
+	std::vector<ListedImage> _images;
 	size_t _nextImage = 0;
 	std::map<qulonglong /*contents hash*/, std::vector<ImageFile>> _filesByContents;
 

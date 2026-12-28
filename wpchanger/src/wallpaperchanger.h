@@ -4,6 +4,7 @@
 #include "compiler/compiler_warnings_control.h"
 
 #include "imagelist.h"
+#include "container/chunked_deque.hpp"
 #include "historylist/chistorylist.h"
 
 DISABLE_COMPILER_WARNINGS
@@ -13,15 +14,15 @@ DISABLE_COMPILER_WARNINGS
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
-#include <map>
 #include <optional>
+#include <vector>
 
 struct WallpaperWatcher {
-	virtual void wallpaperChanged(size_t) {}
+	virtual void wallpaperChanged(ImageId) {}
 	virtual void timeToNextSwitch(size_t) {}
 	// After every start and stop, also if nothing changed
 	virtual void switchingStateChanged(bool /*active*/) {}
-	virtual void listChanged(size_t) {}
+	virtual void listChanged() {}
 	virtual void listCleared() {}
 	// Image files must not be open between these two calls: Windows neither moves nor deletes an open file
 	virtual void aboutToDeleteFiles() {}
@@ -34,31 +35,30 @@ public:
 	WallpaperChanger();
 
 // Wallpapers
-	bool containsImage(qulonglong id) const;
-	// Requires an ID of an image in the list
-	size_t indexByID(qulonglong id) const;
-	qulonglong idByIndex(size_t index) const;
+	bool containsImage(ImageId id) const;
 
 	// Adds the file to image list
 	bool addImage(const QString& filename, ImgParams params = ImgParams());
-	// Returns Image by its index in the list
-	const Image &image(size_t idx) const;
+	// In the order for switching
+	const chunked_deque<ListedImage>& images() const;
+	// Requires an image in the list, as do the functions below that take a single id
+	const Image& image(ImageId id) const;
 	// Sets the image as a wallpaper
-	bool setWallpaper(size_t idx, bool addToHistory = true);
-	// Delete images from disk by IDs. Returns the IDs of those that could not be deleted: they stay in the list.
-	std::vector<qulonglong /*ids*/> deleteImagesFromDisk(const std::vector<qulonglong /*ids*/>& batch, DeletionMode mode);
-	// Remove batch of images from the list by their IDs
-	void removeImages(const std::vector<qulonglong /*ids*/>& batch);
+	bool setWallpaper(ImageId id, bool addToHistory = true);
+	// Returns the images whose files could not be deleted: they stay in the list
+	std::vector<ImageId> deleteImagesFromDisk(const std::vector<ImageId>& ids, DeletionMode mode);
+	// Only from the list, the files stay
+	void removeImages(const std::vector<ImageId>& ids);
 	// Remove non-existent entries from list
 	void removeNonexistentEntries();
 
 	// Number of images in the list
 	size_t numImages() const;
 	// Returns true if image physically exists on disk
-	bool imageExists(size_t index) const;
+	bool imageExists(ImageId id) const;
 
 	// Takes effect on the desktop at once if the image is the current wallpaper
-	void setStretchMode(size_t idx, WPOPTIONS mode);
+	void setStretchMode(ImageId id, WPOPTIONS mode);
 
 	// Whether the list has changed since it was last saved or loaded
 	bool isListModified() const;
@@ -85,47 +85,43 @@ public:
 	void previousWallpaper();
 	// Time left to next switch
 	int timeLeft() const;
-	// Index of the currently set wallpaper (size_t_max if none from the list is set)
-	size_t currentWallpaper() const;
+	// Empty if the current wallpaper is not in the list
+	std::optional<ImageId> currentWallpaper() const;
 
 // Notifications
 	void enableListUpdateCallbacks(bool enable = true);
 
-// Listeners
-	// Signal that image list has changed
-	void listChanged(size_t addedIndex) override;
-	// Signal that image list has been cleared
-	void listCleared() override;
-
 private:
+	void listCleared() override;
+	void imageAdded(ImageId id) override;
+	void imageAboutToBeRemoved(ImageId id) override;
+	void listChanged() override;
+
 	void onTimeout();
 
-	// Index of the first image with this path, invalid_index if there is none
-	size_t indexByPath(const QString& path) const;
+	// The first image with this path
+	std::optional<ImageId> idByPath(const QString& path) const;
 
 	// Saves the current wallpaper and the next one in order to the settings.
-	// Must be called after every change to either, except in listCleared(): listChanged() always follows it.
+	// Must be called after every change to either, except in listCleared() and imageAboutToBeRemoved(): listChanged() always follows them.
 	void savePosition() const;
 
-	// Requires an up to date _indexById. The current history position stays on its image. If that image is gone,
-	// the position moves to the closest earlier one left, or to the first one when there is none.
+	// The current history position stays on its image. If that image is gone, the position moves to the closest earlier one left,
+	// or to the first one when there is none.
 	void removeObsoleteImagesFromHistory();
 
 private:
 	ImageList    _imageList;
-	// The image may have been removed from the list since
-	qulonglong   _currentWPId;
-	// The image to set next when not switching randomly. Equals the list size after the last image.
-	size_t       _nextIndexInOrder = 0;
-	// Holds exactly the images in the list
-	std::map<qulonglong /*id*/, size_t /*index*/> _indexById;
+	std::optional<ImageId> _currentWallpaper;
+	// The image to set next when not switching randomly. Empty after the last image: the next one added is then the next in order.
+	std::optional<ImageId> _nextInOrder;
 	bool         _bUpdatesEnabled;
 	// More than 1 when a deletion is started during another one: moving a file to Trash can process window messages
 	int          _numDeletionsInProgress = 0;
 
 // Time
 	// List of previously active wallpapers for back/forth navigation
-	CHistoryList<qulonglong> _previousWallPapers;
+	CHistoryList<ImageId> _previousWallPapers;
 	QTimer                   _qTimer;
 	QElapsedTimer            _countdownTimer;
 	// The part of the interval that had passed before _countdownTimer was started

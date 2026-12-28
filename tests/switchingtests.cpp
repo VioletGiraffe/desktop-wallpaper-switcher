@@ -51,7 +51,7 @@ TEST_CASE_METHOD(AppFixture, "After the current image is removed switching conti
 	CHECK(markedImages().isEmpty());
 	CHECK(switchToNext(1) == QStringList{ "c" });
 
-	removeImages({ "c", "d", "e" });
+	removeImages({ "e", "c", "d" }); // The user can select them in any order
 	CHECK(switchToNext(1) == QStringList{ "f" });
 
 	removeImages({ "f" });
@@ -104,7 +104,7 @@ TEST_CASE_METHOD(AppFixture, "Another display mode for the current wallpaper kee
 	changer().previousWallpaper();
 	REQUIRE(currentImage() == "b");
 
-	changer().setStretchMode(indexOf("b"), FILL);
+	changer().setStretchMode(idOf("b"), FILL);
 	CHECK(currentImage() == "b");
 	changer().previousWallpaper();
 	CHECK(currentImage() == "a");
@@ -208,6 +208,17 @@ TEST_CASE_METHOD(AppFixture, "Loading a list keeps the current wallpaper if the 
 		CHECK(currentImage() == "b");
 		CHECK(listedImages() == QStringList{ "a", "b", "c", "d" });
 	}
+}
+
+TEST_CASE_METHOD(AppFixture, "Switching starts with the first image of a list that has neither the saved current image nor the next one", "[switching][list]")
+{
+	addImages({ "a", "b" });
+	REQUIRE(changer().saveList(path("list.wil")));
+	removeImages({ "a", "b" }); // Nothing is current or next any more
+	REQUIRE(changer().loadList(path("list.wil")));
+
+	addImages({ "c" });
+	CHECK(switchToNext(3) == QStringList{ "a", "b", "c" });
 }
 
 TEST_CASE_METHOD(AppFixture, "Random switching goes back through the history", "[switching]")

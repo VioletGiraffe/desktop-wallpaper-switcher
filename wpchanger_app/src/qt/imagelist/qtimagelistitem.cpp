@@ -3,6 +3,7 @@
 DISABLE_COMPILER_WARNINGS
 #include <QDir>
 #include <QFileInfo>
+#include <QVariant>
 RESTORE_COMPILER_WARNINGS
 
 static const QString currentWpMarkSymbol = QStringLiteral("▶");
@@ -25,13 +26,14 @@ QString displayModeName(WPOPTIONS mode)
 	return {};
 }
 
-QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* = false*/)
+ImageId imageIdOf(const QTreeWidgetItem* row)
 {
-	setCurrent(currentlySetWallpaper);
+	return row->data(0, IdRole).value<ImageId>();
+}
 
-	const qulonglong id = img.id();
-
-	setData(0, IdRole, QVariant(id)); // This WP's ID
+QtImageListItem::QtImageListItem(ImageId id, const Image& img)
+{
+	setData(0, IdRole, QVariant::fromValue(id));
 
 	setText(FileNameColumn, img.imageFileName());
 	setToolTip(FileNameColumn, QDir::toNativeSeparators(img.imageFilePath())); // The column cuts long names
@@ -61,7 +63,7 @@ bool QtImageListItem::operator<( const QTreeWidgetItem &other ) const
 		return QTreeWidgetItem::operator<(other);
 }
 
-void QtImageListItem::setCurrent( bool current /*= true*/ )
+void QtImageListItem::setCurrent(bool current)
 {
 	if (data(0, CurrentWallpaperRole).toBool() == current)
 		return;

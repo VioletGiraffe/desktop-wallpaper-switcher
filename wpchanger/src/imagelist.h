@@ -1,37 +1,59 @@
 #pragma once
 
 #include "image.h"
+#include "container/chunked_deque.hpp"
 #include "utility/callback_caller.hpp"
 
-#include <limits>
+#include "3rdparty/ankerl/unordered_dense.h"
+
+#include <cstdint>
 #include <optional>
 #include <vector>
 
-const size_t invalid_index = std::numeric_limits<size_t>().max();
-const qulonglong invalid_id = std::numeric_limits<qulonglong>().max();
+// Identifies an image in the list. The same file added again gets another id.
+enum class ImageId : uint64_t {};
+
+struct ListedImage
+{
+	ImageId id;
+	Image image;
+};
 
 enum class DeletionMode { Trash, Permanent };
 
 struct ImageListWatcher {
 	virtual void listCleared() = 0;
-	// addedIndex: the image added at the end of the list, invalid_index after any other change
-	virtual void listChanged(size_t addedIndex) = 0;
+	virtual void imageAdded(ImageId id) = 0;
+	// The image is still in the list
+	virtual void imageAboutToBeRemoved(ImageId id) = 0;
+	// After images were removed, or a list was loaded
+	virtual void listChanged() = 0;
 };
 
 class ImageList : public CallbackCaller<ImageListWatcher>
 {
 public:
-	ImageList();
+	ImageList() = default;
+	ImageList(const ImageList&) = delete; // _positionById refers to the _images of this object
+	ImageList& operator=(const ImageList&) = delete;
 
-	size_t size () const;
+	// In the order for switching. References and iterators to an image stay valid until it is removed.
+	const chunked_deque<ListedImage>& images () const;
+
+	// Null if the image is not in the list
+	const Image* find (ImageId id) const;
+	// Requires an image in the list. Empty for the last one.
+	std::optional<ImageId> following (ImageId id) const;
+
 	void addImage (const Image& image);
-	void removeImages (const std::vector<size_t>& indexes);
-	const Image& operator[] (size_t index) const;
-	void setStretchMode (size_t index, WPOPTIONS mode);
+	// Ids that are not in the list are ignored
+	void removeImages (const std::vector<ImageId>& ids);
+	// Requires an image in the list
+	void setStretchMode (ImageId id, WPOPTIONS mode);
 
 	// Deletes the files, and removes those deleted from the list. An absent file counts as deleted: the list may hold the same file twice.
-	// Returns the IDs of the images whose files could not be deleted.
-	std::vector<qulonglong> deleteFilesFromDisk (const std::vector<size_t>& indexes, DeletionMode mode);
+	// Returns the images whose files could not be deleted. Ids that are not in the list are ignored.
+	std::vector<ImageId> deleteFilesFromDisk (const std::vector<ImageId>& ids, DeletionMode mode);
 
 	bool saveList (const QString& filename);
 	// Also loads files of version 1, which the next save converts.
@@ -42,6 +64,12 @@ public:
 	bool isModified () const;
 
 private:
-	std::vector<Image> _list;
+	ImageId append (const Image& image);
+
+private:
+	chunked_deque<ListedImage> _images;
+	// Has exactly the images in _images. Must be rebuilt if their order changes.
+	ankerl::unordered_dense::map<ImageId, chunked_deque<ListedImage>::iterator> _positionById;
+	uint64_t _lastId = 0; // Never reset: an id must not come back while something may still refer to the image that had it
 	bool _modified = false;
 };

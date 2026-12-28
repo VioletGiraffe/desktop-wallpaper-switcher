@@ -1,4 +1,5 @@
 #include "imagelist.h"
+#include "assert/advanced_assert.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QBuffer>
@@ -148,51 +149,71 @@ static bool isVersion1(QIODevice& file)
 	return start.isEmpty() || (start.size() == 4 && start[3] == '\0');
 }
 
-ImageList::ImageList()
+const chunked_deque<ListedImage>& ImageList::images() const
 {
+	return _images;
 }
 
-size_t ImageList::size() const
+const Image* ImageList::find(ImageId id) const
 {
-	return _list.size();
+	const auto position = _positionById.find(id);
+	return position != _positionById.end() ? &position->second->image : nullptr;
+}
+
+std::optional<ImageId> ImageList::following(ImageId id) const
+{
+	const auto position = _positionById.find(id);
+	assert_and_return_r(position != _positionById.end(), {});
+
+	const auto next = std::next(position->second);
+	return next != _images.end() ? std::optional(next->id) : std::nullopt;
+}
+
+ImageId ImageList::append(const Image& image)
+{
+	const ImageId id{ ++_lastId };
+	_images.push_back({ id, image });
+	_positionById.emplace(id, std::prev(_images.end()));
+	return id;
 }
 
 void ImageList::addImage(const Image &image)
 {
-	_list.push_back(image);
+	const ImageId id = append(image);
 	_modified = true;
-	invokeCallback(&ImageListWatcher::listChanged, size() - 1);
+	invokeCallback(&ImageListWatcher::imageAdded, id);
 }
 
-void ImageList::removeImages(const std::vector<size_t> &indexes)
+void ImageList::removeImages(const std::vector<ImageId>& ids)
 {
-	decltype(_list) newList;
-
-	for (size_t i = 0; i < _list.size(); ++i)
+	const size_t previousSize = _images.size();
+	for (const ImageId id : ids)
 	{
-		if (std::find(indexes.begin(), indexes.end(), i) == indexes.end())
-			newList.push_back(_list[i]);
+		const auto position = _positionById.find(id);
+		if (position == _positionById.end())
+			continue;
+
+		invokeCallback(&ImageListWatcher::imageAboutToBeRemoved, id);
+		_images.erase(position->second);
+		_positionById.erase(position);
 	}
-	if (newList.size() == _list.size())
+	if (_images.size() == previousSize)
 		return;
 
-	_list = newList;
 	_modified = true;
-
-	invokeCallback(&ImageListWatcher::listChanged, invalid_index);
+	invokeCallback(&ImageListWatcher::listChanged);
 }
 
-const Image &ImageList::operator [](size_t index) const
+void ImageList::setStretchMode(ImageId id, WPOPTIONS mode)
 {
-	return _list[index];
-}
+	const auto position = _positionById.find(id);
+	assert_and_return_r(position != _positionById.end(), );
 
-void ImageList::setStretchMode(size_t index, WPOPTIONS mode)
-{
-	if (_list[index].stretchMode() == mode)
+	Image& image = position->second->image;
+	if (image.stretchMode() == mode)
 		return;
 
-	_list[index].setStretchMode(mode);
+	image.setStretchMode(mode);
 	_modified = true;
 }
 
@@ -208,7 +229,7 @@ bool ImageList::saveList( const QString& filename )
 		return false;
 
 	file.write(jsonLine({ { "format", FormatName }, { "version", FormatVersion } }));
-	for (const Image& image : _list)
+	for (const auto& [id, image] : _images)
 		file.write(jsonLine(imageToJson(image)));
 
 	// Also fails if any of the writes failed; the old file then stays
@@ -237,10 +258,12 @@ std::optional<size_t> ImageList::loadList( const QString& filename )
 		return {};
 
 	_modified = loaded->numDamagedEntries > 0;
-	_list.clear();
+	_positionById.clear();
+	_images.clear();
 	invokeCallback(&ImageListWatcher::listCleared);
-	_list = std::move(loaded->images);
-	invokeCallback(&ImageListWatcher::listChanged, invalid_index);
+	for (const Image& image : loaded->images)
+		append(image);
+	invokeCallback(&ImageListWatcher::listChanged);
 	return loaded->numDamagedEntries;
 }
 
@@ -259,33 +282,27 @@ static bool deleteFile(const QString& path, DeletionMode mode)
 	return deleted;
 }
 
-std::vector<qulonglong> ImageList::deleteFilesFromDisk(const std::vector<size_t> &indexes, DeletionMode mode)
+std::vector<ImageId> ImageList::deleteFilesFromDisk(const std::vector<ImageId>& ids, DeletionMode mode)
 {
-	std::vector<Image> images;
-	for (const size_t index : indexes)
-		images.push_back(_list[index]);
+	std::vector<std::pair<ImageId, QString>> files;
+	for (const ImageId id : ids)
+		if (const Image* image = find(id))
+			files.emplace_back(id, image->imageFilePath());
 
 	// The list may be changed or saved, and the app may be closed, during this loop: moving a file to Trash can process window messages on Windows
-	std::vector<qulonglong> deletedIds;
-	for (const Image& image : images)
+	std::vector<ImageId> deletedIds, failedIds;
+	for (const auto& [id, path] : files)
 	{
-		if (deleteFile(image.imageFilePath(), mode))
+		if (deleteFile(path, mode))
 		{
-			deletedIds.push_back(image.id());
+			deletedIds.push_back(id);
 			_modified = true;
 		}
+		else
+			failedIds.push_back(id);
 	}
 
-	const size_t numRemoved = std::erase_if(_list, [&deletedIds](const Image& image) { return std::ranges::contains(deletedIds, image.id()); });
-	if (numRemoved > 0)
-	{
-		_modified = true;
-		invokeCallback(&ImageListWatcher::listChanged, invalid_index);
-	}
-
-	std::vector<qulonglong> failedIds;
-	for (const Image& image : _list)
-		if (std::ranges::contains(images, image.id(), &Image::id))
-			failedIds.push_back(image.id());
+	removeImages(deletedIds);
+	std::erase_if(failedIds, [this](ImageId id) { return !find(id); });
 	return failedIds;
 }

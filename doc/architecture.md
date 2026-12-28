@@ -6,7 +6,7 @@ For developers. See also [guidelines.md](guidelines.md), [build.md](build.md) an
 
 | Project | Contents |
 |---|---|
-| `image/` | `Image`: a file with its stored parameters (`ImgParams`) and an id. The display modes |
+| `image/` | `Image`: a file with its stored parameters (`ImgParams`). The display modes |
 | `wpchanger/` | The logic without UI: `ImageList`, `WallpaperChanger`, `setDesktopWallpaper()` |
 | `wpchanger_app/` | The Qt Widgets app |
 | `tests/` | Catch2 tests; the app's sources are compiled in |
@@ -19,7 +19,7 @@ are untested since the move to Qt 6.12.
 
 - `WallpaperChanger` - the current wallpaper, the switching order, the history and the countdown. `main()` creates it and passes it to
   the windows, which it must outlive.
-- `ImageList` - the list, its file format and the deletion of image files. Owned by `WallpaperChanger`, its only user.
+- `ImageList` - the list, the ids of the images, the file format and the deletion of image files. Owned by `WallpaperChanger`, its only user.
 - `MainWindow` - the list and the tray icon. The app lives in the tray, so closing the last window does not quit it.
   Every way to quit asks about unsaved changes on `QEvent::Quit`, in `MainWindow::eventFilter()`. A system shutdown asks earlier, on
   `commitDataRequest`, where the platform allows questions there (Windows, X11): Windows can no longer be stopped on `QEvent::Quit`.
@@ -46,8 +46,11 @@ stylesheet.
 
 ## Images
 
-Refer to an image by its id, not its index, wherever the list can change in between: while a dialog is open or in a queued call.
-An id is new each time the image is added or loaded, so it is never saved. The settings store paths.
+`ImageList` holds the images in the order for switching. That container is the only source: the rows, the tiles and everything else are made from it.
+The main window sorts only its rows.
+
+Refer to an image by its `ImageId`, never by a position. The list gives out a new id each time an image is added or loaded, so ids are never saved:
+the settings store paths. While a dialog is open or in a queued call the image can leave the list: check with `containsImage()` afterwards.
 
 ## Threads
 

@@ -18,6 +18,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QUrl>
 RESTORE_COMPILER_WARNINGS
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -128,7 +129,7 @@ void AppFixture::addImages(const QStringList& names, QSize size)
 
 void AppFixture::removeImages(const QStringList& names)
 {
-	std::vector<qulonglong> ids;
+	std::vector<ImageId> ids;
 	for (const QString& name : names)
 		ids.push_back(idOf(name));
 	changer().removeImages(ids);
@@ -137,21 +138,27 @@ void AppFixture::removeImages(const QStringList& names)
 QStringList AppFixture::listedImages() const
 {
 	QStringList names;
-	for (size_t i = 0; i < _changer->numImages(); ++i)
-		names.push_back(imageName(_changer->image(i).imageFilePath()));
+	for (const auto& [id, image] : _changer->images())
+		names.push_back(imageName(image.imageFilePath()));
 	return names;
 }
 
-size_t AppFixture::indexOf(const QString& name) const
+ImageId AppFixture::idOf(const QString& name) const
 {
 	const auto index = listedImages().indexOf(name);
 	REQUIRE(index >= 0);
-	return static_cast<size_t>(index);
+	return idAt(static_cast<size_t>(index));
 }
 
-qulonglong AppFixture::idOf(const QString& name) const
+ImageId AppFixture::idAt(size_t index) const
 {
-	return _changer->image(indexOf(name)).id();
+	REQUIRE(index < _changer->numImages());
+	return _changer->images()[index].id;
+}
+
+const Image& AppFixture::imageAt(size_t index) const
+{
+	return _changer->image(idAt(index));
 }
 
 void AppFixture::saveAsActiveList()
@@ -174,8 +181,8 @@ void AppFixture::dropOnWindow(const QString& filePath)
 
 QString AppFixture::currentImage() const
 {
-	const size_t index = _changer->currentWallpaper();
-	return index != invalid_index ? imageName(_changer->image(index).imageFilePath()) : QString();
+	const std::optional<ImageId> id = _changer->currentWallpaper();
+	return id ? imageName(_changer->image(*id).imageFilePath()) : QString();
 }
 
 QStringList AppFixture::markedImages() const

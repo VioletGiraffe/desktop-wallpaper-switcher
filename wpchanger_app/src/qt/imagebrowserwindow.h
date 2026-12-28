@@ -36,7 +36,7 @@ protected:
 
 private:
 	// Removes the tiles of the images that left the list. New images only appear when the window opens.
-	void listChanged(size_t index) override;
+	void listChanged() override;
 	void listCleared() override;
 	void aboutToDeleteFiles() override;
 	void finishedDeletingFiles() override;
@@ -48,10 +48,10 @@ private:
 	QSize thumbnailAreaSize() const;
 	// The thumbnail that fits in thumbnailAreaSize(), to be painted without scaling. A null image if the file cannot be decoded.
 	// Empty if there is none yet: it is then requested, and its tile is painted again when it is there.
-	std::optional<QImage> thumbnailOrRequest(qulonglong imageId);
+	std::optional<QImage> thumbnailOrRequest(ImageId imageId);
 	// Decodes as many queued thumbnails as there are free threads
 	void startQueuedDecodes();
-	void onThumbnailDecoded(qulonglong imageId, QSize areaSize, const QImage& thumbnail);
+	void onThumbnailDecoded(ImageId imageId, QSize areaSize, const QImage& thumbnail);
 	// Drops the queued requests and waits for the decodes in progress
 	void stopDecoding();
 
@@ -62,7 +62,7 @@ private:
 	void zoomIn();
 	void zoomOut();
 
-	std::vector<qulonglong> selectedImageIds() const;
+	std::vector<ImageId> selectedImageIds() const;
 
 private:
 	struct Tile {
@@ -76,17 +76,17 @@ private:
 	};
 
 	struct ThumbnailRequest {
-		qulonglong imageId;
+		ImageId imageId;
 		QSize areaSize;
 	};
 
 	WallpaperChanger       & _wpChanger;
 	Ui::ImageBrowserWindow * ui;
 
-	std::unordered_map<qulonglong /*image id*/, Tile> _tiles;
+	std::unordered_map<ImageId, Tile> _tiles;
 
 	// The cost is in bytes. The tiles in view are the last to lose their thumbnails, and all of them fit: they have no more pixels than the screen.
-	QCache<qulonglong /*image id*/, Thumbnail> _thumbnails{ 512 * 1024 * 1024 };
+	QCache<ImageId, Thumbnail> _thumbnails{ 512 * 1024 * 1024 };
 	// Also holds outdated requests: only the one with the tile's requestedAreaSize is current
 	std::deque<ThumbnailRequest> _thumbnailQueue;
 	QThreadPool _decodingPool;

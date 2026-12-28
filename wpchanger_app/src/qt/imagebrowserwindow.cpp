@@ -23,6 +23,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QStyledItemDelegate>
 #include <QThread>
 #include <QUrl>
+#include <QVariant>
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
@@ -41,7 +42,7 @@ class TileDelegate final : public QStyledItemDelegate
 {
 public:
 	// thumbnail: see ImageBrowserWindow::thumbnailOrRequest()
-	TileDelegate(std::function<std::optional<QImage> (qulonglong imageId)> thumbnail, QObject* parent) :
+	TileDelegate(std::function<std::optional<QImage> (ImageId imageId)> thumbnail, QObject* parent) :
 		QStyledItemDelegate(parent),
 		_thumbnail(std::move(thumbnail))
 	{
@@ -75,7 +76,7 @@ public:
 		const QRect area = style->subElementRect(QStyle::SE_ItemViewItemDecoration, &tileOption, option.widget);
 
 		const QPainterStateGuard painterStateGuard(painter);
-		const std::optional<QImage> thumbnail = _thumbnail(index.data(ImageIdRole).toULongLong());
+		const std::optional<QImage> thumbnail = _thumbnail(index.data(ImageIdRole).value<ImageId>());
 		if (!thumbnail)
 		{
 			painter->setPen(tileOption.palette.color(QPalette::Text));
@@ -106,7 +107,7 @@ private:
 	}
 
 private:
-	const std::function<std::optional<QImage> (qulonglong imageId)> _thumbnail;
+	const std::function<std::optional<QImage> (ImageId imageId)> _thumbnail;
 };
 
 } // namespace
@@ -138,7 +139,7 @@ ImageBrowserWindow::ImageBrowserWindow(WallpaperChanger& wpChanger, QWidget *par
 {
 	ui->setupUi(this);
 	ui->_thumbnailBrowser->setIconSize(QSize(200,200));
-	ui->_thumbnailBrowser->setItemDelegate(new TileDelegate([this](qulonglong imageId) { return thumbnailOrRequest(imageId); }, this));
+	ui->_thumbnailBrowser->setItemDelegate(new TileDelegate([this](ImageId imageId) { return thumbnailOrRequest(imageId); }, this));
 
 	// One logical processor is left for the UI thread
 	_decodingPool.setMaxThreadCount(std::max(QThread::idealThreadCount() - 1, 1));
@@ -166,17 +167,16 @@ void ImageBrowserWindow::createTiles()
 {
 	removeAllTiles();
 
-	for (size_t i = 0; i < _wpChanger.numImages(); ++i)
+	for (const auto& [id, image] : _wpChanger.images())
 	{
-		if (!_wpChanger.imageExists(i))
+		if (!_wpChanger.imageExists(id))
 			continue;
 
-		const Image& image = _wpChanger.image(i);
 		QListWidgetItem* item = new QListWidgetItem(image.imageFileName() + QString(" (%1x%2)").arg(image.params()._width).arg(image.params()._height));
-		item->setData(ImageIdRole, image.id());
+		item->setData(ImageIdRole, QVariant::fromValue(id));
 		item->setToolTip(QDir::toNativeSeparators(image.imageFilePath()));
 		ui->_thumbnailBrowser->addItem(item);
-		_tiles[image.id()] = Tile{ .item = item };
+		_tiles[id] = Tile{ .item = item };
 	}
 }
 
@@ -193,7 +193,7 @@ QSize ImageBrowserWindow::thumbnailAreaSize() const
 	return ui->_thumbnailBrowser->iconSize() * ui->_thumbnailBrowser->devicePixelRatioF();
 }
 
-std::optional<QImage> ImageBrowserWindow::thumbnailOrRequest(qulonglong imageId)
+std::optional<QImage> ImageBrowserWindow::thumbnailOrRequest(ImageId imageId)
 {
 	const QSize areaSize = thumbnailAreaSize();
 	if (Thumbnail* thumbnail = _thumbnails.object(imageId); thumbnail && thumbnail->areaSize == areaSize)
@@ -230,7 +230,7 @@ void ImageBrowserWindow::startQueuedDecodes()
 		}
 
 		++_numDecodesInProgress;
-		const QString path = _wpChanger.image(_wpChanger.indexByID(imageId)).imageFilePath();
+		const QString path = _wpChanger.image(imageId).imageFilePath();
 		_decodingPool.start([this, imageId, areaSize, path] {
 			QImage thumbnail = decodeThumbnail(path, areaSize);
 			QMetaObject::invokeMethod(this, [this, imageId, areaSize, thumbnail = std::move(thumbnail)] { onThumbnailDecoded(imageId, areaSize, thumbnail); }, Qt::QueuedConnection);
@@ -238,7 +238,7 @@ void ImageBrowserWindow::startQueuedDecodes()
 	}
 }
 
-void ImageBrowserWindow::onThumbnailDecoded(qulonglong imageId, QSize areaSize, const QImage& thumbnail)
+void ImageBrowserWindow::onThumbnailDecoded(ImageId imageId, QSize areaSize, const QImage& thumbnail)
 {
 	--_numDecodesInProgress;
 
@@ -272,7 +272,7 @@ void ImageBrowserWindow::finishedDeletingFiles()
 	startQueuedDecodes();
 }
 
-void ImageBrowserWindow::listChanged(size_t /*index*/)
+void ImageBrowserWindow::listChanged()
 {
 	std::erase_if(_tiles, [this](const auto& idAndTile) {
 		if (_wpChanger.containsImage(idAndTile.first))
@@ -291,7 +291,7 @@ void ImageBrowserWindow::listCleared()
 
 void ImageBrowserWindow::showContextMenu(const QPoint &pos)
 {
-	const std::vector<qulonglong> imageIds = selectedImageIds();
+	const std::vector<ImageId> imageIds = selectedImageIds();
 	if (imageIds.empty())
 		return;
 
@@ -309,14 +309,14 @@ void ImageBrowserWindow::showContextMenu(const QPoint &pos)
 			moveImagesToTrashInteractive(_wpChanger, imageIds, this);
 	}
 	else if (selectedItem == setAsWallpaper && _wpChanger.containsImage(imageIds.front()))
-		_wpChanger.setWallpaper(_wpChanger.indexByID(imageIds.front()));
+		_wpChanger.setWallpaper(imageIds.front());
 }
 
 // Image double-clicked
 void ImageBrowserWindow::itemActivated(QListWidgetItem * item)
 {
 	if (item)
-		QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(_wpChanger.indexByID(item->data(ImageIdRole).toULongLong())).imageFilePath()));
+		QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(item->data(ImageIdRole).value<ImageId>()).imageFilePath()));
 }
 
 void ImageBrowserWindow::zoomIn()
@@ -333,11 +333,11 @@ void ImageBrowserWindow::zoomOut()
 		ui->_thumbnailBrowser->setIconSize(newSize);
 }
 
-std::vector<qulonglong> ImageBrowserWindow::selectedImageIds() const
+std::vector<ImageId> ImageBrowserWindow::selectedImageIds() const
 {
-	std::vector<qulonglong> imageIds;
+	std::vector<ImageId> imageIds;
 	for (const QListWidgetItem* item : ui->_thumbnailBrowser->selectedItems())
-		imageIds.push_back(item->data(ImageIdRole).toULongLong());
+		imageIds.push_back(item->data(ImageIdRole).value<ImageId>());
 	return imageIds;
 }
 

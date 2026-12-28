@@ -163,7 +163,7 @@ TEST_CASE_METHOD(BrowserFixture, "The image browser only loads the thumbnails th
 	QImage red(8, 8, QImage::Format_RGB32);
 	red.fill(Qt::red);
 	for (size_t i = 0; i < changer().numImages(); ++i)
-		REQUIRE(red.save(changer().image(i).imageFilePath()));
+		REQUIRE(red.save(imageAt(i).imageFilePath()));
 
 	tiles()->verticalScrollBar()->setValue(tiles()->verticalScrollBar()->maximum());
 	CHECK(waitForThumbnailsInView(Qt::red));
@@ -271,12 +271,12 @@ TEST_CASE_METHOD(BrowserFixture, "Image files are deleted while the image browse
 	openBrowser();
 	QThread::msleep(20); // Until the decoding threads have opened the files
 
-	std::vector<qulonglong> ids;
+	std::vector<ImageId> ids;
 	QStringList paths;
 	for (const QListWidgetItem* tile : tilesInView())
 	{
-		ids.push_back(tile->data(Qt::UserRole).toULongLong());
-		paths.push_back(changer().image(changer().indexByID(ids.back())).imageFilePath());
+		ids.push_back(tile->data(Qt::UserRole).value<ImageId>());
+		paths.push_back(changer().image(ids.back()).imageFilePath());
 	}
 	REQUIRE(ids.size() > 1);
 	REQUIRE(ids.size() < 20);
@@ -294,7 +294,7 @@ TEST_CASE_METHOD(BrowserFixture, "Image files are deleted while the image browse
 TEST_CASE_METHOD(AppFixture, "Both entries of a file listed twice are removed with the file", "[deletion]")
 {
 	addImages({ "a", "twice", "twice" });
-	CHECK(changer().deleteImagesFromDisk({ changer().image(1).id(), changer().image(2).id() }, DeletionMode::Permanent).empty());
+	CHECK(changer().deleteImagesFromDisk({ idAt(1), idAt(2) }, DeletionMode::Permanent).empty());
 	CHECK(listedImages() == QStringList{ "a" });
 }
 
@@ -312,7 +312,7 @@ TEST_CASE_METHOD(AppFixture, "Moving images with missing files to Trash reports 
 TEST_CASE_METHOD(AppFixture, "Moving an image that has left the list to Trash does nothing", "[deletion]")
 {
 	addImages({ "a" });
-	moveImagesToTrashInteractive(changer(), { 12345 }, &window());
+	moveImagesToTrashInteractive(changer(), { ImageId{ 12345 } }, &window());
 	CHECK(dialogs.takeNumMessageBoxes() == 0);
 	CHECK(listedImages() == QStringList{ "a" });
 }
@@ -321,7 +321,7 @@ TEST_CASE_METHOD(AppFixture, "Moving an image that has left the list to Trash do
 TEST_CASE_METHOD(AppFixture, "Images that Trash does not take are deleted only after a question", "[deletion]")
 {
 	addImages({ "a", "b" });
-	const std::vector<qulonglong> ids{ idOf("a") };
+	const std::vector<ImageId> ids{ idOf("a") };
 	QFile openFile(imagePath("a"));
 	REQUIRE(openFile.open(QIODevice::ReadOnly));
 

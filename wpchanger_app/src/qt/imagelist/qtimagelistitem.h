@@ -2,7 +2,7 @@
 #define IMAGELISTITEM_H
 
 #include "compiler/compiler_warnings_control.h"
-#include "image.h"
+#include "imagelist.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QString>
@@ -11,7 +11,7 @@ RESTORE_COMPILER_WARNINGS
 
 // Data of a whole row, stored in column 0
 enum {
-	IdRole = Qt::UserRole + 1,
+	IdRole = Qt::UserRole + 1, // ImageId
 	CurrentWallpaperRole, // bool
 	FileMissingRole // bool
 };
@@ -29,15 +29,17 @@ enum {
 };
 
 QString displayModeName(WPOPTIONS mode);
+// Requires a row of the image list
+ImageId imageIdOf(const QTreeWidgetItem* row);
 
 class QtImageListItem : public QTreeWidgetItem
 {
 public:
-	QtImageListItem(const Image& img, bool currentlySetWallpaper = false);
+	QtImageListItem(ImageId id, const Image& img);
 
 	virtual bool operator<(const QTreeWidgetItem &other) const;
 
-	void setCurrent(bool current = true);
+	void setCurrent(bool current);
 	void setDisplayMode(WPOPTIONS mode);
 	void setFileMissing();
 };

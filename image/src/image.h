@@ -56,8 +56,6 @@ public:
 	WPOPTIONS stretchMode () const;
 	void setStretchMode (WPOPTIONS mode);
 
-	qulonglong id() const;
-
 	// Careful, expensive operation. 0 if the file cannot be read.
 	qulonglong contentsHash() const;
 
@@ -66,8 +64,6 @@ private:
 	QString _filePath;
 	QString _name;
 	QString _folder;
-
-	qulonglong _id;
 
 	//Is this Image object associated with a valid file?
 	bool _isValid;

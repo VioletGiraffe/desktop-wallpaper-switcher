@@ -26,8 +26,8 @@ void DuplicateFileSearch::start()
 		return;
 
 	_running = true;
-	for (size_t i = 0; i < _wpChanger.numImages(); ++i)
-		_images.push_back(_wpChanger.image(i));
+	for (const ListedImage& image : _wpChanger.images())
+		_images.push_back(image);
 
 	const size_t numFiles = _images.size();
 	if (_deletingFiles)
@@ -84,7 +84,7 @@ void DuplicateFileSearch::readFiles(const std::atomic<bool>& cancellationRequest
 		if (cancellationRequested)
 			return;
 
-		const Image& image = _images[_nextImage];
+		const auto& [id, image] = _images[_nextImage];
 		if (const qulonglong contentsHash = image.contentsHash(); contentsHash != 0)
 		{
 			std::filesystem::path path = QFileInfo(image.imageFilePath()).filesystemFilePath();
@@ -95,9 +95,9 @@ void DuplicateFileSearch::readFiles(const std::atomic<bool>& cancellationRequest
 				return std::filesystem::equivalent(file.path, path, error);
 			});
 			if (sameFile != files.end())
-				sameFile->imageIds.push_back(image.id());
+				sameFile->imageIds.push_back(id);
 			else
-				files.push_back({ .path = std::move(path), .imageIds = { image.id() } });
+				files.push_back({ .path = std::move(path), .imageIds = { id } });
 		}
 
 		++_nextImage;
@@ -118,12 +118,12 @@ void DuplicateFileSearch::onAllFilesRead()
 		return;
 	}
 
-	std::vector<qulonglong> extraCopies;
+	std::vector<ImageId> extraCopies;
 	for (auto& [contentsHash, files] : _filesByContents)
 	{
 		// Images may have left the list since the search began. The first file left must not count as an extra copy.
 		for (ImageFile& file : files)
-			std::erase_if(file.imageIds, [this](qulonglong id) { return !_wpChanger.containsImage(id); });
+			std::erase_if(file.imageIds, [this](ImageId id) { return !_wpChanger.containsImage(id); });
 		std::erase_if(files, [](const ImageFile& file) { return file.imageIds.empty(); });
 
 		for (size_t i = 1; i < files.size(); ++i)
@@ -132,7 +132,7 @@ void DuplicateFileSearch::onAllFilesRead()
 	finish(extraCopies);
 }
 
-void DuplicateFileSearch::finish(const std::vector<qulonglong>& extraCopies)
+void DuplicateFileSearch::finish(const std::vector<ImageId>& extraCopies)
 {
 	++_searchNumber;
 	_images.clear();

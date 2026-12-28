@@ -209,8 +209,8 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 			_currentListFileName = listFileName;
 			updateWindowTitle();
 
-			if (_wpChanger.currentWallpaper() != invalid_index)
-				_wpChanger.setWallpaper(_wpChanger.currentWallpaper());
+			if (const std::optional<ImageId> currentWallpaper = _wpChanger.currentWallpaper())
+				_wpChanger.setWallpaper(*currentWallpaper);
 
 			if (CSettings().value(SETTINGS_START_SWITCHING_ON_STARTUP, SETTINGS_DEFAULT_AUTOSTART).toBool())
 				_wpChanger.startSwitchingWithSavedCountdown();
@@ -224,7 +224,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	_progressBar.setVisible(false);
 	ui->statusBar->addWidget(&_progressBar);
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::progress, this, &MainWindow::showDuplicateSearchProgress);
-	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<qulonglong>& extraCopies) {
+	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<ImageId>& extraCopies) {
 		_progressBar.setVisible(false);
 		selectOnly(extraCopies);
 	});
@@ -262,25 +262,25 @@ void MainWindow::updateImageList(bool totalUpdate)
 	}
 
 	decltype(_imageListWidgetItems) newImageListWidgetItems;
-	for (size_t i = 0; i < _wpChanger.numImages(); ++i)
+	const std::optional<ImageId> currentWallpaper = _wpChanger.currentWallpaper();
+	for (const auto& [id, image] : _wpChanger.images())
 	{
-		const qulonglong id = _wpChanger.image(i).id();
-		const auto imageListItem = _imageListWidgetItems.find(id);
-		if (imageListItem == _imageListWidgetItems.end()) // This image is not yet in the widget, adding
+		QtImageListItem* item = nullptr;
+		if (const auto existingItem = _imageListWidgetItems.find(id); existingItem != _imageListWidgetItems.end())
 		{
-			QtImageListItem * item =  new QtImageListItem(_wpChanger.image(i), _wpChanger.currentWallpaper() == i);
-			if (!_wpChanger.imageExists(i))
+			item = existingItem->second;
+			_imageListWidgetItems.erase(existingItem);
+		}
+		else
+		{
+			item = new QtImageListItem(id, image);
+			if (!_wpChanger.imageExists(id))
 				item->setFileMissing();
-
-			newImageListWidgetItems[id] = item;
 			ui->_imageList->addTopLevelItem(item);
 		}
-		else // An entry for this image has already been added, no need to re-create it
-		{
-			imageListItem->second->setCurrent(false);
-			newImageListWidgetItems[imageListItem->first] = imageListItem->second;
-			_imageListWidgetItems.erase(imageListItem);
-		}
+
+		item->setCurrent(id == currentWallpaper);
+		newImageListWidgetItems[id] = item;
 	}
 
 	// Cleaning up entries for no longer existing images
@@ -288,11 +288,6 @@ void MainWindow::updateImageList(bool totalUpdate)
 	{
 		delete it->second; // This both deletes the item and removes it from the widget: http://qt-project.org/doc/qt-4.8/qtreewidgetitem.html#dtor.QTreeWidgetItem
 	}
-
-	// Marking the current WP
-	assert_r(_wpChanger.currentWallpaper() == invalid_index || newImageListWidgetItems.count(_wpChanger.image(_wpChanger.currentWallpaper()).id()) > 0);
-	if (_wpChanger.currentWallpaper() != invalid_index)
-		newImageListWidgetItems[_wpChanger.image(_wpChanger.currentWallpaper()).id()]->setCurrent();
 
 	// Updating the list
 	_imageListWidgetItems = newImageListWidgetItems;
@@ -427,13 +422,10 @@ void MainWindow::searchByFilename(QString name)
 void MainWindow::selectDuplicateEntries()
 {
 	std::set<QString> paths;
-	std::vector<qulonglong> repeatedEntries;
-	for (size_t i = 0; i < _wpChanger.numImages(); ++i)
-	{
-		const Image& image = _wpChanger.image(i);
+	std::vector<ImageId> repeatedEntries;
+	for (const auto& [id, image] : _wpChanger.images())
 		if (!paths.insert(image.imageFilePath()).second)
-			repeatedEntries.push_back(image.id());
-	}
+			repeatedEntries.push_back(id);
 
 	selectOnly(repeatedEntries);
 }
@@ -452,17 +444,15 @@ void MainWindow::removeNonExistingEntries()
 // Removes current wallpaper from list
 void MainWindow::removeCurrentWp()
 {
-	if (_wpChanger.currentWallpaper() != invalid_index)
-	{
-		_wpChanger.removeImages(std::vector<qulonglong>(1, _wpChanger.idByIndex(_wpChanger.currentWallpaper())));
-	}
+	if (const std::optional<ImageId> currentWallpaper = _wpChanger.currentWallpaper())
+		_wpChanger.removeImages({ *currentWallpaper });
 }
 
 // Moves the file of the current wallpaper to Trash
 void MainWindow::deleteCurrentWp()
 {
-	if (_wpChanger.currentWallpaper() != invalid_index)
-		moveImagesToTrashInteractive(_wpChanger, std::vector<qulonglong>(1, _wpChanger.idByIndex(_wpChanger.currentWallpaper())), this);
+	if (const std::optional<ImageId> currentWallpaper = _wpChanger.currentWallpaper())
+		moveImagesToTrashInteractive(_wpChanger, { *currentWallpaper }, this);
 }
 
 void MainWindow::deleteCurrentAndSwitchToNext()
@@ -515,12 +505,9 @@ void MainWindow::onImgSelected(QTreeWidgetItem* current, QTreeWidgetItem* /*prev
 	if (!current)
 		return;
 
-	const size_t currentlySelectedItemIndex = _wpChanger.indexByID(current->data(0, IdRole).toULongLong());
-	if (currentlySelectedItemIndex < _wpChanger.numImages())
-	{
-		ui->ImageThumbWidget->displayImage(_wpChanger.image(currentlySelectedItemIndex));
-		displayImageInfo(currentlySelectedItemIndex);
-	}
+	const Image& image = _wpChanger.image(imageIdOf(current));
+	ui->ImageThumbWidget->displayImage(image);
+	displayImageInfo(image);
 }
 
 void MainWindow::dropEvent(QDropEvent * de)
@@ -566,8 +553,7 @@ void MainWindow::dragMoveEvent(QDragMoveEvent *event)
 void MainWindow::onWPDblClick( QModelIndex )
 {
 	const QTreeWidgetItem* item = ui->_imageList->currentItem();
-	const size_t idx = _wpChanger.indexByID(item->data(0, IdRole).toULongLong());
-	if ( !_wpChanger.setWallpaper(idx) )
+	if (!_wpChanger.setWallpaper(imageIdOf(item)))
 	{
 		setStatusBarMessage("Failed to set selected picture as a wallpaper");
 	}
@@ -577,9 +563,9 @@ void MainWindow::onWPDblClick( QModelIndex )
 void MainWindow::displayModeChosen(int comboBoxIndex)
 {
 	const WPOPTIONS mode = WPOPTIONS(ui->_wpModeComboBox->itemData(comboBoxIndex).toInt());
-	for (const qulonglong id : selectedImageIds())
+	for (const ImageId id : selectedImageIds())
 	{
-		_wpChanger.setStretchMode(_wpChanger.indexByID(id), mode);
+		_wpChanger.setStretchMode(id, mode);
 		_imageListWidgetItems.at(id)->setDisplayMode(mode);
 	}
 
@@ -596,7 +582,7 @@ void MainWindow::openImageBrowser()
 void MainWindow::showImageListContextMenu(const QPoint& pos)
 {
 	// Before the menu and the question open: the selection can change while they are open
-	const std::vector<qulonglong> imageIds = selectedImageIds();
+	const std::vector<ImageId> imageIds = selectedImageIds();
 	if (imageIds.empty())
 		return;
 
@@ -616,12 +602,12 @@ void MainWindow::showImageListContextMenu(const QPoint& pos)
 	else if (selectedItem == view)
 	{
 		if (ui->_imageList->currentItem())
-			QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(_wpChanger.indexByID(ui->_imageList->currentItem()->data(0, IdRole).toULongLong())).imageFilePath()));
+			QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(imageIdOf(ui->_imageList->currentItem())).imageFilePath()));
 	}
 	else if (selectedItem == openFolder)
 	{
 		if (ui->_imageList->currentItem())
-			QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(_wpChanger.indexByID(ui->_imageList->currentItem()->data(0, IdRole).toULongLong())).imageFileFolder()));
+			QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(imageIdOf(ui->_imageList->currentItem())).imageFileFolder()));
 	}
 	else if (selectedItem)
 	{
@@ -634,9 +620,8 @@ void MainWindow::openSettings()
 	SettingsDialog().exec();
 }
 
-void MainWindow::displayImageInfo (size_t imageIndex)
+void MainWindow::displayImageInfo(const Image& img)
 {
-	const Image& img = _wpChanger.image(imageIndex);
 	ui->_filePathIndicator->setText(img.imageFileFolder());
 	ui->_imageDimensionsIndicatorLabel->setText(QString("%1x%2").arg(img.params()._width).arg(img.params()._height));
 	ui->_imageSizeIndicatorLabel->setText(QString("%1 KB").arg(img.params()._fileSize / 1024));
@@ -774,10 +759,10 @@ void MainWindow::showDuplicateSearchProgress(size_t numFilesRead, size_t numFile
 	_progressBar.setVisible(true);
 }
 
-void MainWindow::selectOnly(const std::vector<qulonglong>& imageIds)
+void MainWindow::selectOnly(const std::vector<ImageId>& imageIds)
 {
 	ui->_imageList->clearSelection();
-	for (const qulonglong id : imageIds)
+	for (const ImageId id : imageIds)
 		if (const auto item = _imageListWidgetItems.find(id); item != _imageListWidgetItems.end())
 			item->second->setSelected(true);
 }
@@ -787,11 +772,11 @@ void MainWindow::removeSelectedImages()
 	_wpChanger.removeImages(selectedImageIds());
 }
 
-std::vector<qulonglong> MainWindow::selectedImageIds() const
+std::vector<ImageId> MainWindow::selectedImageIds() const
 {
-	std::vector<qulonglong> imageIds;
+	std::vector<ImageId> imageIds;
 	for (const QTreeWidgetItem* item : ui->_imageList->selectedItems())
-		imageIds.push_back(item->data(0, IdRole).toULongLong());
+		imageIds.push_back(imageIdOf(item));
 	return imageIds;
 }
 
@@ -806,7 +791,7 @@ void MainWindow::updateWindowTitle()
 	setWindowTitle(title);
 }
 
-void MainWindow::listChanged(size_t /*index*/)
+void MainWindow::listChanged()
 {
 	updateImageList(false);
 }
@@ -817,22 +802,11 @@ void MainWindow::listCleared()
 	updateImageList(true);
 }
 
-void MainWindow::wallpaperChanged(size_t index)
+void MainWindow::wallpaperChanged(ImageId id)
 {
-	_trayIcon.setToolTip(_wpChanger.image(index).imageFileName());
-	for (int i = 0; i < ui->_imageList->topLevelItemCount(); ++i)
-	{
-		QtImageListItem * item = dynamic_cast<QtImageListItem*>(ui->_imageList->topLevelItem(i));
-		if (!item)
-			continue;
-
-		if (index < invalid_index && _wpChanger.image(index).id() == item->data(0, IdRole).toULongLong())
-		{
-			item->setCurrent();
-		}
-		else
-			item->setCurrent(false);
-	}
+	_trayIcon.setToolTip(_wpChanger.image(id).imageFileName());
+	for (const auto& [itemId, item] : _imageListWidgetItems)
+		item->setCurrent(itemId == id);
 }
 
 void MainWindow::timeToNextSwitch(size_t seconds)

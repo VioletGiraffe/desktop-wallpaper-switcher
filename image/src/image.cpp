@@ -7,12 +7,11 @@ DISABLE_COMPILER_WARNINGS
 #include <QImageReader>
 #include <QSize>
 #include <QCryptographicHash>
-#include <QUuid>
 #include <QFile>
 #include <QDebug>
 RESTORE_COMPILER_WARNINGS
 
-Image::Image() :_id(0u), _isValid(false)
+Image::Image() : _isValid(false)
 {
 }
 
@@ -53,11 +52,6 @@ bool Image::loadFromFile( const QString& filename )
 		}
 	}
 
-	const QByteArray uniqueData = _filePath.toUtf8().append(QUuid::createUuid().toByteArray());
-	const QByteArray hash = QCryptographicHash::hash(uniqueData, QCryptographicHash::Md5);
-	assert_r(hash.size() == 16);
-
-	_id = *(qulonglong*)(hash.data()) ^ *(qulonglong*)(hash.data()+8);
 	return _isValid;
 }
 
@@ -100,11 +94,6 @@ WPOPTIONS Image::stretchMode () const
 void Image::setStretchMode( WPOPTIONS mode )
 {
 	_params._wpDisplayMode = mode;
-}
-
-qulonglong Image::id() const
-{
-	return _id;
 }
 
 qulonglong Image::contentsHash() const

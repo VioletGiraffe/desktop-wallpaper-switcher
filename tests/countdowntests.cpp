@@ -89,14 +89,14 @@ TEST_CASE_METHOD(CountdownFixture, "Another display mode for the current wallpap
 	restartAppWith(3600, 1234);
 	takeSetAttempts();
 
-	changer().setStretchMode(indexOf("a"), FILL);
+	changer().setStretchMode(idOf("a"), FILL);
 	CHECK(takeSetAttempts() == QStringList{ "a" });
 	CHECK(lastDisplayMode() == FILL);
 	checkSecondsLeft(changer().timeLeft(), 1234);
 
 	// The same mode again, and another image
-	changer().setStretchMode(indexOf("a"), FILL);
-	changer().setStretchMode(indexOf("b"), TILED);
+	changer().setStretchMode(idOf("a"), FILL);
+	changer().setStretchMode(idOf("b"), TILED);
 	CHECK(takeSetAttempts().isEmpty());
 }
 
@@ -105,7 +105,7 @@ TEST_CASE_METHOD(CountdownFixture, "Setting a wallpaper or starting to switch be
 	restartAppWith(3600, 1234);
 	SECTION("Setting a wallpaper")
 	{
-		changer().setWallpaper(indexOf("b"));
+		changer().setWallpaper(idOf("b"));
 	}
 	SECTION("Starting to switch")
 	{

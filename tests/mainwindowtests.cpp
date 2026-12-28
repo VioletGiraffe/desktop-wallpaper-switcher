@@ -162,7 +162,7 @@ TEST_CASE_METHOD(AppFixture, "Changes to the list keep the user's column widths"
 		list->setColumnWidth(column, 60 + column);
 
 	addImages({ "a", QString(100, 'b') });
-	CHECK(changer().setWallpaper(1));
+	CHECK(changer().setWallpaper(idAt(1)));
 	list->selectAll();
 	CHECK(QMetaObject::invokeMethod(&window(), "displayModeChosen", Q_ARG(int, 0)));
 	for (int column = 0; column < FolderColumn; ++column)
@@ -226,9 +226,9 @@ TEST_CASE_METHOD(AppFixture, "Finding duplicate list entries selects only the re
 {
 	auto* rows = window().findChild<QTreeWidget*>("_imageList");
 	const auto selectedIds = [rows] {
-		std::set<qulonglong> ids;
+		std::set<ImageId> ids;
 		for (const QTreeWidgetItem* row : rows->selectedItems())
-			ids.insert(row->data(0, IdRole).toULongLong());
+			ids.insert(imageIdOf(row));
 		return ids;
 	};
 
@@ -240,7 +240,7 @@ TEST_CASE_METHOD(AppFixture, "Finding duplicate list entries selects only the re
 	addImages({ "a", "b", "a" });
 	rows->selectAll();
 	action("actionFind_duplicate_list_entries")->trigger();
-	CHECK(selectedIds() == std::set<qulonglong>{ changer().image(3).id(), changer().image(4).id(), changer().image(5).id() });
+	CHECK(selectedIds() == std::set<ImageId>{ idAt(3), idAt(4), idAt(5) });
 }
 
 TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to Trash is open are not moved", "[window][deletion]")

@@ -107,18 +107,18 @@ private slots:
 
 // Slots
 	// Image list was updated
-	void listChanged(size_t index) override;
+	void listChanged() override;
 	// Image list was cleared
 	void listCleared() override;
 	// Current wallpaper changed
-	void wallpaperChanged(size_t index) override;
+	void wallpaperChanged(ImageId id) override;
 	// Time until next switch
 	void timeToNextSwitch(size_t seconds) override;
 	void switchingStateChanged(bool active) override;
 
 private:
 	// Replaces the selection: an image that was already selected may be the one to keep when the user deletes the selected ones
-	void selectOnly(const std::vector<qulonglong>& imageIds);
+	void selectOnly(const std::vector<ImageId>& imageIds);
 
 	void dropEvent(QDropEvent*) override;
 	void dragEnterEvent(QDragEnterEvent *event) override;
@@ -129,10 +129,9 @@ private:
 
 	//Remove selected images from the list
 	void removeSelectedImages();
-	std::vector<qulonglong> selectedImageIds() const;
+	std::vector<ImageId> selectedImageIds() const;
 
-	//Displays info for image at specified index
-	void displayImageInfo(size_t imageIndex);
+	void displayImageInfo(const Image& image);
 
 	//Updates the contents of image list control according to _wpChanger::_imageList
 	void updateImageList(bool totalUpdate);
@@ -172,7 +171,7 @@ private:
 	// Reset when the list changes.
 	bool                          _discardConfirmed = false;
 
-	std::map<qulonglong /*id*/, QtImageListItem* /*item*/> _imageListWidgetItems;
+	std::map<ImageId, QtImageListItem*> _imageListWidgetItems;
 };
 
 #endif // MAINWINDOW_H

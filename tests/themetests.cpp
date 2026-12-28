@@ -121,10 +121,10 @@ TEST_CASE_METHOD(ThemeFixture, "The row of the current wallpaper is painted in t
 	{
 		applyTheme(dark);
 		CAPTURE(dark);
-		REQUIRE(changer().setWallpaper(indexOf("a")));
+		REQUIRE(changer().setWallpaper(idOf("a")));
 		CHECK(showsAccent(0));
 		CHECK_FALSE(showsAccent(1));
-		REQUIRE(changer().setWallpaper(indexOf("b")));
+		REQUIRE(changer().setWallpaper(idOf("b")));
 		CHECK_FALSE(showsAccent(0));
 		CHECK(showsAccent(1));
 	}

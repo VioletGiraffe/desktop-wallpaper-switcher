@@ -16,6 +16,7 @@ DISABLE_COMPILER_WARNINGS
 RESTORE_COMPILER_WARNINGS
 
 #include <array>
+#include <set>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -75,18 +76,33 @@ protected:
 
 } // namespace
 
-TEST_CASE_METHOD(ListFixture, "Image ids lead to their places in the list", "[list]")
+TEST_CASE_METHOD(ListFixture, "Images keep their ids when others are added and removed and no id comes back", "[list]")
 {
 	addImages({ "a", "b", "c", "d" });
-	removeImages({ "b" });
-	addImages({ "e" });
-	CHECK(listedImages() == QStringList{ "a", "c", "d", "e" });
-	for (size_t i = 0; i < changer().numImages(); ++i)
+	const ImageId a = idOf("a"), b = idOf("b"), d = idOf("d");
+	const Image* imageD = &changer().image(d);
+
+	removeImages({ "b", "c" });
+	addImages({ "e", "b" });
+	CHECK(listedImages() == QStringList{ "a", "d", "e", "b" });
+	CHECK(changer().image(a).imageFilePath() == imagePath("a"));
+	CHECK(changer().image(d).imageFilePath() == imagePath("d"));
+	CHECK(&changer().image(d) == imageD);
+	CHECK_FALSE(changer().containsImage(b)); // Added again, with another id
+
+	std::set<ImageId> ids;
+	for (const auto& [id, image] : changer().images())
 	{
-		const qulonglong id = changer().image(i).id();
-		CHECK(changer().indexByID(id) == i);
-		CHECK(changer().idByIndex(i) == id);
+		ids.insert(id);
+		CHECK(&changer().image(id) == &image);
 	}
+	CHECK(ids.size() == 4);
+
+	REQUIRE(changer().saveList(path("list.wil")));
+	REQUIRE(changer().loadList(path("list.wil")));
+	CHECK(listedImages() == QStringList{ "a", "d", "e", "b" });
+	for (const ImageId id : ids)
+		CHECK_FALSE(changer().containsImage(id));
 }
 
 TEST_CASE_METHOD(ListFixture, "Changes to the list count as unsaved", "[list]")
@@ -105,8 +121,8 @@ TEST_CASE_METHOD(ListFixture, "Changes to the list count as unsaved", "[list]")
 
 	SECTION("Not when nothing changes")
 	{
-		changer().removeImages({ 12345 });
-		changer().setStretchMode(0, changer().image(0).stretchMode());
+		changer().removeImages({ ImageId{ 12345 } });
+		changer().setStretchMode(idAt(0), imageAt(0).stretchMode());
 		rows->clearSelection();
 		chooseDisplayMode(CENTERED);
 		CHECK_FALSE(changer().isListModified());
@@ -218,7 +234,7 @@ TEST_CASE_METHOD(ListFixture, "The chosen display mode is shown and saved and us
 	rows->setCurrentItem(rowOf("a"));
 	CHECK(comboBox->currentText() == name);
 
-	changer().setWallpaper(indexOf("a"));
+	changer().setWallpaper(idOf("a"));
 	CHECK(lastDisplayMode() == mode);
 }
 
@@ -243,9 +259,9 @@ TEST_CASE_METHOD(ListFixture, "Choosing a display mode keeps the selection", "[l
 		CHECK_FALSE(notSelected->isSelected());
 		CHECK(notSelected->text(DisplayModeColumn) == "Fit");
 	}
-	CHECK(changer().image(0).stretchMode() == TILED);
-	CHECK(changer().image(1).stretchMode() == FIT);
-	CHECK(changer().image(2).stretchMode() == TILED);
+	CHECK(imageAt(0).stretchMode() == TILED);
+	CHECK(imageAt(1).stretchMode() == FIT);
+	CHECK(imageAt(2).stretchMode() == TILED);
 }
 
 TEST_CASE_METHOD(ListFixture, "Display modes in list files of version 1 keep their numbers and unknown ones load as Fit", "[list][displaymode]")
@@ -257,7 +273,7 @@ TEST_CASE_METHOD(ListFixture, "Display modes in list files of version 1 keep the
 	CAPTURE(number);
 	writeFile("list.wil", version1Entry("a", { 8, 8, 100 }, number));
 	REQUIRE(changer().loadList(path("list.wil")));
-	CHECK(changer().image(0).stretchMode() == mode);
+	CHECK(imageAt(0).stretchMode() == mode);
 	CHECK_FALSE(changer().isListModified());
 }
 
@@ -270,8 +286,8 @@ TEST_CASE_METHOD(ListFixture, "A list file of version 1 is loaded and the next s
 
 	const auto checkList = [this] {
 		CHECK(listedImages() == QStringList{ "a", "картинка" });
-		CHECK(changer().image(0).params() == ImgParams{ 1920, 1080, 300'000, TILED });
-		CHECK(changer().image(1).params() == ImgParams{ 640, 480, 50'000, FIT });
+		CHECK(imageAt(0).params() == ImgParams{ 1920, 1080, 300'000, TILED });
+		CHECK(imageAt(1).params() == ImgParams{ 640, 480, 50'000, FIT });
 		CHECK_FALSE(changer().isListModified());
 	};
 
@@ -299,7 +315,7 @@ TEST_CASE_METHOD(ListFixture, "A list file of version 1 that starts with a brace
 	REQUIRE(readFile("list.wil").startsWith('{'));
 	CHECK(changer().loadList(path("list.wil")) == 0);
 	REQUIRE(changer().numImages() == 1);
-	CHECK(changer().image(0).imageFilePath() == QString(imageFile));
+	CHECK(imageAt(0).imageFilePath() == QString(imageFile));
 }
 
 TEST_CASE_METHOD(ListFixture, "Every display mode is stored by its name", "[list][displaymode]")
@@ -309,17 +325,17 @@ TEST_CASE_METHOD(ListFixture, "Every display mode is stored by its name", "[list
 	}));
 	CAPTURE(name);
 	addImages({ "a" });
-	changer().setStretchMode(0, mode);
+	changer().setStretchMode(idAt(0), mode);
 	REQUIRE(changer().saveList(path("list.wil")));
 	CHECK(readFile("list.wil").contains(QByteArray(R"("mode":")") + name + '"'));
 	REQUIRE(changer().loadList(path("list.wil")));
-	CHECK(changer().image(0).stretchMode() == mode);
+	CHECK(imageAt(0).stretchMode() == mode);
 }
 
 TEST_CASE_METHOD(ListFixture, "A list file edited by hand or by a later version of the app is loaded", "[list]")
 {
 	addImages({ "a" }); // Creates the file
-	const ImgParams paramsOfFile = changer().image(0).params();
+	const ImgParams paramsOfFile = imageAt(0).params();
 	const QByteArray a = imagePath("a").toUtf8();
 
 	const std::vector<std::tuple<const char*, QByteArray, ImgParams>> files{
@@ -335,7 +351,7 @@ TEST_CASE_METHOD(ListFixture, "A list file edited by hand or by a later version 
 		writeFile("list.wil", contents);
 		CHECK(changer().loadList(path("list.wil")) == 0);
 		CHECK(listedImages() == QStringList{ "a" });
-		CHECK(changer().image(0).params() == params);
+		CHECK(imageAt(0).params() == params);
 		CHECK_FALSE(changer().isListModified());
 	}
 
@@ -520,7 +536,7 @@ TEST_CASE_METHOD(ListFixture, "The longest possible path is saved and loaded", "
 
 	REQUIRE(changer().loadList(path("list.wil")));
 	REQUIRE(changer().numImages() == 2);
-	CHECK((changer().image(0).imageFilePath() == longPath)); // The path is too long to be printed on a failure
+	CHECK((imageAt(0).imageFilePath() == longPath)); // The path is too long to be printed on a failure
 	CHECK_FALSE(changer().isListModified());
 }
 

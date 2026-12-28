@@ -27,11 +27,11 @@ class DuplicateSearchFixture : public AppFixture
 protected:
 	DuplicateSearchFixture()
 	{
-		QObject::connect(&*search, &DuplicateFileSearch::finished, &*search, [this](const std::vector<qulonglong>& ids) {
+		QObject::connect(&*search, &DuplicateFileSearch::finished, &*search, [this](const std::vector<ImageId>& ids) {
 			++numFinished;
 			// Every reported image has to be in the list
-			for (const qulonglong id : ids)
-				extraCopies.push_back(QFileInfo(changer().image(changer().indexByID(id)).imageFilePath()).completeBaseName());
+			for (const ImageId id : ids)
+				extraCopies.push_back(QFileInfo(changer().image(id).imageFilePath()).completeBaseName());
 			extraCopies.sort();
 		});
 	}
@@ -119,7 +119,7 @@ TEST_CASE_METHOD(DuplicateSearchFixture, "All entries of an extra copy are repor
 	{
 		addImages({ "a", "a", "b" });
 		search->start();
-		changer().removeImages({ changer().image(0).id() });
+		changer().removeImages({ idAt(0) });
 		REQUIRE(waitUntilFinished());
 		CHECK(extraCopies == QStringList{ "b" });
 	}
@@ -259,7 +259,7 @@ TEST_CASE_METHOD(DuplicateSearchFixture, "The search for duplicates opens no fil
 		watcher.duringDeletion = [this] {
 			CHECK(changer().deleteImagesFromDisk({ idOf("a") }, DeletionMode::Permanent).empty());
 		};
-		const std::vector<qulonglong> largeIds{ idOf("large"), idOf("large2") };
+		const std::vector<ImageId> largeIds{ idOf("large"), idOf("large2") };
 		CHECK(changer().deleteImagesFromDisk(largeIds, DeletionMode::Permanent).empty());
 	}
 	CHECK_FALSE(listedImages().contains("large"));

@@ -59,9 +59,10 @@ protected:
 	// Only from the list, the files stay
 	void removeImages(const QStringList& names);
 	[[nodiscard]] QStringList listedImages() const;
-	// Requires an image in the list
-	[[nodiscard]] size_t indexOf(const QString& name) const;
-	[[nodiscard]] qulonglong idOf(const QString& name) const;
+	// These require an image in the list. index: in the order for switching.
+	[[nodiscard]] ImageId idOf(const QString& name) const;
+	[[nodiscard]] ImageId idAt(size_t index) const;
+	[[nodiscard]] const Image& imageAt(size_t index) const;
 
 	// Saves the list to a file that the app opens at the next start
 	void saveAsActiveList();
