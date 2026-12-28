@@ -20,7 +20,9 @@ int main(int argc, char *argv[])
 	a.setApplicationName("WPChanger");
 	a.setApplicationVersion(QT_STRINGIFY(WALLPAPER_SWITCHER_VERSION));
 	installTheme();
+#ifndef Q_OS_MACOS // There it would replace the icon of the app's bundle in the Dock
 	QApplication::setWindowIcon(QIcon(":/app-icon.ico"));
+#endif
 
 	// Up to 1073 megapixels, or half of that with 16 bits per channel. The default of 256 MB rejects images over 67 megapixels.
 	QImageReader::setAllocationLimit(4096);

@@ -41,6 +41,8 @@ up on the next qmake run, which the scripts always do.
 to `app-icon.svg`, or to `app-icon-small.svg` for the 16 and 20 px sizes, run this in that folder (needs Python with Pillow and `resvg-py`):
 `python ../../../../qtutils/scripts/svg_to_icons.py app-icon.svg app-icon.ico app-icon-small.svg`
 
+`app-icon.icns` is the icon of the macOS app. It is generated with the same script: `... app-icon.svg app-icon.icns`.
+
 ## CI
 
 `.github/workflows/CI.yml` runs the tests on Windows and macOS, then builds the installer and the DMG and uploads them. For a tag it also creates
@@ -51,7 +53,7 @@ a draft release, with the Windows installer only.
 
 ## Release
 
-1. Set `VERSION` in `wpchanger_app/wpchanger_app.pro`. The exe, the installer and the About dialog take it from there.
+1. Set `VERSION` in `wpchanger_app/wpchanger_app.pro`. The exe, the macOS app, the installer and the About dialog take it from there.
 2. Commit, tag the commit with the same number, and push both.
 3. CI creates a draft release with the installer and a list of the commits since the previous tag. Edit the notes and publish it.
 

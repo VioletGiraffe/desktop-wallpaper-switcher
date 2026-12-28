@@ -1,11 +1,13 @@
 TEMPLATE = app
 TARGET   = WallpaperSwitcher
 
-# The only place that states the version: the executable's properties, the installer and the About dialog take it from here
+# The only place that states the version: the executable's properties, Info.plist, the installer and the About dialog take it from here
 VERSION  = 2.0.0
 DEFINES += WALLPAPER_SWITCHER_VERSION=$$VERSION
 
 RC_ICONS = src/qt/resources/app-icon.ico
+mac*: ICON = src/qt/resources/app-icon.icns
+mac*: QMAKE_INFO_PLIST = Info.plist
 
 QMAKE_TARGET_PRODUCT     = Wallpaper Switcher
 QMAKE_TARGET_DESCRIPTION = Wallpaper Switcher
