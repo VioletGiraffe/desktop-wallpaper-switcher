@@ -1,18 +1,20 @@
 #include "imagebrowserwindow.h"
 #include "imagedeletion.h"
+#include "utils/imagescaling.h"
+#include "utils/painterutils.h"
 
 DISABLE_COMPILER_WARNINGS
 #include "ui_imagebrowserwindow.h"
 
 #include <QDesktopServices>
 #include <QDir>
-#include <QIcon>
 #include <QImage>
 #include <QImageReader>
 #include <QListWidgetItem>
 #include <QMenu>
 #include <QMessageBox>
-#include <QPixmap>
+#include <QPainter>
+#include <QPainterStateGuard>
 #include <QShortcut>
 #include <QShowEvent>
 #include <QStyle>
@@ -23,6 +25,7 @@ RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
 #include <functional>
+#include <optional>
 #include <utility>
 
 static const QSize maxThumbSize (300, 300);
@@ -30,13 +33,15 @@ static constexpr int ImageIdRole = Qt::UserRole;
 
 namespace {
 
-// Gives all tiles the same size, with or without a thumbnail, and reports the tiles painted without one.
+// Gives all tiles the same size, with or without a thumbnail, and paints the thumbnails without scaling them.
+// The items have no icons: QIcon rounds sizes to logical pixels, and scales an image that does not match.
 class TileDelegate final : public QStyledItemDelegate
 {
 public:
-	TileDelegate(std::function<void (qulonglong imageId)> onThumbnailMissing, QObject* parent) :
+	// thumbnail: see ImageBrowserWindow::thumbnailOrRequest()
+	TileDelegate(std::function<std::optional<QImage> (qulonglong imageId)> thumbnail, QObject* parent) :
 		QStyledItemDelegate(parent),
-		_onThumbnailMissing(std::move(onThumbnailMissing))
+		_thumbnail(std::move(thumbnail))
 	{
 	}
 
@@ -49,37 +54,60 @@ public:
 
 	void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
 	{
-		if (index.data(Qt::DecorationRole).isNull())
-			_onThumbnailMissing(index.data(ImageIdRole).toULongLong());
+		QStyleOptionViewItem tileOption = option;
+		initStyleOption(&tileOption, index);
+		// Keeps the area for the thumbnail, although there is no icon
+		tileOption.features |= QStyleOptionViewItem::HasDecoration;
 
-		QStyledItemDelegate::paint(painter, option, index);
-	}
+		const QStyle* style = option.widget->style();
+		style->drawControl(QStyle::CE_ItemViewItem, &tileOption, painter, option.widget);
+		const QRect area = style->subElementRect(QStyle::SE_ItemViewItemDecoration, &tileOption, option.widget);
 
-protected:
-	void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
-	{
-		const QSize thumbnailArea = option->decorationSize;
-		QStyledItemDelegate::initStyleOption(option, index);
-		// The base class shrinks the area to the icon, or drops it when there is none
-		option->features |= QStyleOptionViewItem::HasDecoration;
-		option->decorationSize = thumbnailArea;
+		const QPainterStateGuard painterStateGuard(painter);
+		const std::optional<QImage> thumbnail = _thumbnail(index.data(ImageIdRole).toULongLong());
+		if (!thumbnail)
+		{
+			painter->setPen(option.palette.color(QPalette::Text));
+			painter->drawText(area, Qt::AlignCenter, "Loading...");
+		}
+		else if (!thumbnail->isNull())
+		{
+			const QSizeF size = thumbnail->deviceIndependentSize();
+			const QPointF topLeft = snappedToDevicePixel(*painter, QRectF(area).center() - QPointF(size.width(), size.height()) / 2);
+			painter->drawImage(topLeft, *thumbnail);
+
+			// The Windows 11 style marks a selected tile only by a faint background
+			if (option.state & QStyle::State_Selected)
+			{
+				painter->setOpacity(0.3);
+				painter->fillRect(QRectF(topLeft, size), option.palette.color(QPalette::Active, QPalette::Highlight));
+			}
+		}
 	}
 
 private:
-	const std::function<void (qulonglong imageId)> _onThumbnailMissing;
+	const std::function<std::optional<QImage> (qulonglong imageId)> _thumbnail;
 };
 
 } // namespace
 
-// Null if the image cannot be decoded
-static QImage decodeThumbnail(const QString& path, qreal devicePixelRatio)
+// The image scaled to fit in areaSize. Null if it cannot be decoded.
+static QImage decodeThumbnail(const QString& path, QSize areaSize)
 {
+	const auto fittedSize = [areaSize](QSize imageSize) { return imageSize.scaled(areaSize, Qt::KeepAspectRatio).expandedTo(QSize(1, 1)); };
+
 	QImageReader reader(path);
 	// Set before reading: a JPEG is then decoded at a reduced resolution, which is faster
 	if (const QSize imageSize = reader.size(); !imageSize.isEmpty())
-		reader.setScaledSize(imageSize.scaled(maxThumbSize * devicePixelRatio, Qt::KeepAspectRatio).expandedTo(QSize(1, 1)));
+		reader.setScaledSize(fittedSize(imageSize));
 	QImage thumbnail = reader.read();
-	thumbnail.setDevicePixelRatio(devicePixelRatio);
+	if (thumbnail.isNull())
+		return {};
+
+	// Only for images whose size is not known before reading
+	thumbnail = scaledImage(thumbnail, fittedSize(thumbnail.size()));
+	// The formats that are painted without a conversion
+	thumbnail.convertTo(thumbnail.hasAlphaChannel() ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
 	return thumbnail;
 }
 
@@ -90,7 +118,7 @@ ImageBrowserWindow::ImageBrowserWindow(WallpaperChanger& wpChanger, QWidget *par
 {
 	ui->setupUi(this);
 	ui->_thumbnailBrowser->setIconSize(QSize(200,200));
-	ui->_thumbnailBrowser->setItemDelegate(new TileDelegate([this](qulonglong imageId) { requestThumbnail(imageId); }, this));
+	ui->_thumbnailBrowser->setItemDelegate(new TileDelegate([this](qulonglong imageId) { return thumbnailOrRequest(imageId); }, this));
 
 	// One logical processor is left for the UI thread
 	_decodingPool.setMaxThreadCount(std::max(QThread::idealThreadCount() - 1, 1));
@@ -136,55 +164,72 @@ void ImageBrowserWindow::removeAllTiles()
 {
 	stopDecoding();
 	_tiles.clear();
+	_thumbnails.clear();
 	ui->_thumbnailBrowser->clear();
 }
 
-void ImageBrowserWindow::requestThumbnail(qulonglong imageId)
+QSize ImageBrowserWindow::thumbnailAreaSize() const
 {
-	const auto tile = _tiles.find(imageId);
-	if (tile == _tiles.end() || tile->second.thumbnailRequested)
-		return;
+	return ui->_thumbnailBrowser->iconSize() * ui->_thumbnailBrowser->devicePixelRatioF();
+}
 
-	tile->second.thumbnailRequested = true;
-	_thumbnailQueue.push_back(imageId);
-	startQueuedDecodes();
+std::optional<QImage> ImageBrowserWindow::thumbnailOrRequest(qulonglong imageId)
+{
+	const QSize areaSize = thumbnailAreaSize();
+	if (Thumbnail* thumbnail = _thumbnails.object(imageId); thumbnail && thumbnail->areaSize == areaSize)
+	{
+		thumbnail->image.setDevicePixelRatio(ui->_thumbnailBrowser->devicePixelRatioF());
+		return thumbnail->image;
+	}
+
+	if (const auto tile = _tiles.find(imageId); tile != _tiles.end() && tile->second.requestedAreaSize != areaSize)
+	{
+		tile->second.requestedAreaSize = areaSize;
+		_thumbnailQueue.push_back({ imageId, areaSize });
+		startQueuedDecodes();
+	}
+	return {};
 }
 
 void ImageBrowserWindow::startQueuedDecodes()
 {
 	while (!_decodingPaused && !_thumbnailQueue.empty() && _numDecodesInProgress < _decodingPool.maxThreadCount())
 	{
-		const qulonglong imageId = _thumbnailQueue.front();
+		const auto [imageId, areaSize] = _thumbnailQueue.front();
 		_thumbnailQueue.pop_front();
 
 		const auto tile = _tiles.find(imageId);
-		if (tile == _tiles.end())
+		if (tile == _tiles.end() || tile->second.requestedAreaSize != areaSize)
 			continue;
 
 		if (!ui->_thumbnailBrowser->viewport()->rect().intersects(ui->_thumbnailBrowser->visualItemRect(tile->second.item)))
 		{
 			// Scrolled out of view: painting the tile again repeats the request
-			tile->second.thumbnailRequested = false;
+			tile->second.requestedAreaSize = {};
 			continue;
 		}
 
 		++_numDecodesInProgress;
 		const QString path = _wpChanger.image(_wpChanger.indexByID(imageId)).imageFilePath();
-		_decodingPool.start([this, imageId, path, devicePixelRatio = devicePixelRatioF()] {
-			QImage thumbnail = decodeThumbnail(path, devicePixelRatio);
-			QMetaObject::invokeMethod(this, [this, imageId, thumbnail = std::move(thumbnail)] { onThumbnailDecoded(imageId, thumbnail); }, Qt::QueuedConnection);
+		_decodingPool.start([this, imageId, areaSize, path] {
+			QImage thumbnail = decodeThumbnail(path, areaSize);
+			QMetaObject::invokeMethod(this, [this, imageId, areaSize, thumbnail = std::move(thumbnail)] { onThumbnailDecoded(imageId, areaSize, thumbnail); }, Qt::QueuedConnection);
 		});
 	}
 }
 
-void ImageBrowserWindow::onThumbnailDecoded(qulonglong imageId, const QImage& thumbnail)
+void ImageBrowserWindow::onThumbnailDecoded(qulonglong imageId, QSize areaSize, const QImage& thumbnail)
 {
 	--_numDecodesInProgress;
 
-	// The tile may have been removed since the request
+	// Since the request, the tile may have been removed, or may have requested another size
 	const auto tile = _tiles.find(imageId);
-	if (tile != _tiles.end() && !thumbnail.isNull())
-		tile->second.item->setIcon(QIcon(QPixmap::fromImage(thumbnail)));
+	if (tile != _tiles.end() && tile->second.requestedAreaSize == areaSize)
+	{
+		tile->second.requestedAreaSize = {};
+		_thumbnails.insert(imageId, new Thumbnail{ thumbnail, areaSize }, thumbnail.sizeInBytes());
+		ui->_thumbnailBrowser->viewport()->update(ui->_thumbnailBrowser->visualItemRect(tile->second.item));
+	}
 
 	startQueuedDecodes();
 }
@@ -213,6 +258,7 @@ void ImageBrowserWindow::listChanged(size_t /*index*/)
 		if (_wpChanger.containsImage(idAndTile.first))
 			return false;
 
+		_thumbnails.remove(idAndTile.first);
 		delete idAndTile.second.item; // Also removes it from the widget
 		return true;
 	});

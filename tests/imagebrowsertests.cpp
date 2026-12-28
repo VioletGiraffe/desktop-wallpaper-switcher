@@ -3,12 +3,21 @@
 #include "imagedeletion.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QColor>
 #include <QCoreApplication>
 #include <QFile>
+#include <QImage>
 #include <QListWidget>
+#include <QPixmap>
+#include <QPoint>
+#include <QRect>
+#include <QScreen>
 #include <QScrollBar>
+#include <QSize>
+#include <QStyle>
 #include <QThread>
 #include <QTreeWidget>
+#include <QWidget>
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
@@ -32,6 +41,8 @@ protected:
 		QCoreApplication::processEvents();
 	}
 
+	// Without processing events, so that no thumbnail arrives
+	void showBrowser() { _browser->show(); }
 	void closeBrowser() { _browser->close(); }
 	void destroyBrowser() { _browser.reset(); }
 
@@ -46,19 +57,53 @@ protected:
 		return inView;
 	}
 
-	int numThumbnails()
+	// The area of the thumbnail in the tile, as painted on the screen
+	QImage paintedThumbnailArea(const QListWidgetItem* tile)
 	{
-		int num = 0;
-		for (int row = 0; row < tiles()->count(); ++row)
-			num += tiles()->item(row)->icon().isNull() ? 0 : 1;
-		return num;
+		const QRect tileRect = tiles()->visualItemRect(tile);
+		const QSize areaSize = tiles()->iconSize();
+		const QPoint offset((tileRect.width() - areaSize.width()) / 2, tiles()->style()->pixelMetric(QStyle::PM_FocusFrameVMargin, nullptr, tiles()));
+		return tiles()->viewport()->grab(QRect(tileRect.topLeft() + offset, areaSize)).toImage().convertToFormat(QImage::Format_RGB32);
 	}
 
-	bool waitForThumbnailsInView()
+	// AppFixture::addImages() creates images of this colour
+	bool showsThumbnail(const QListWidgetItem* tile, QColor color = Qt::darkCyan)
 	{
-		return waitUntil([this] {
-			const std::vector<QListWidgetItem*> inView = tilesInView();
-			return !inView.empty() && std::ranges::none_of(inView, [](const QListWidgetItem* tile) { return tile->icon().isNull(); });
+		const QImage area = paintedThumbnailArea(tile);
+		return area.pixelColor(area.width() / 2, area.height() / 2) == color;
+	}
+
+	// The pixels already in the window: grab() would paint the tile again. Only works on the offscreen platform.
+	bool showsThumbnailWithoutRepaint(const QListWidgetItem* tile)
+	{
+		const QPoint center = tiles()->viewport()->mapTo(_browser.get(), tiles()->visualItemRect(tile).center());
+		const QImage windowPixels = _browser->screen()->grabWindow(_browser->winId()).toImage();
+		return windowPixels.pixelColor((QPointF(center) * _browser->devicePixelRatioF()).toPoint()) == QColor(Qt::darkCyan);
+	}
+
+	bool showsText(const QListWidgetItem* tile)
+	{
+		const QImage area = paintedThumbnailArea(tile);
+		for (int y = 0; y < area.height(); ++y)
+			for (int x = 0; x < area.width(); ++x)
+				if (area.pixelColor(x, y).lightness() > 200) // The background and the images are darker
+					return true;
+		return false;
+	}
+
+	// The tiles whose thumbnails are in view at least by half
+	std::vector<QListWidgetItem*> thumbnailsInView()
+	{
+		std::vector<QListWidgetItem*> inView = tilesInView();
+		std::erase_if(inView, [this](const QListWidgetItem* tile) { return !tiles()->viewport()->rect().contains(tiles()->visualItemRect(tile).center()); });
+		return inView;
+	}
+
+	bool waitForThumbnailsInView(QColor color = Qt::darkCyan)
+	{
+		return waitUntil([this, color] {
+			const std::vector<QListWidgetItem*> inView = thumbnailsInView();
+			return !inView.empty() && std::ranges::all_of(inView, [this, color](const QListWidgetItem* tile) { return showsThumbnail(tile, color); });
 		});
 	}
 
@@ -88,14 +133,18 @@ TEST_CASE_METHOD(BrowserFixture, "The image browser has a tile of the same size 
 
 	openBrowser();
 	REQUIRE(tiles()->count() == 3);
-	CHECK(waitUntil([this] { return numThumbnails() == 2; }));
-
 	const QListWidgetItem* tall = tiles()->item(0);
 	const QListWidgetItem* wide = tiles()->item(1);
 	const QListWidgetItem* damaged = tiles()->item(2);
-	CHECK(tall->icon().availableSizes().value(0) == QSize(75, 300));
-	CHECK(wide->icon().availableSizes().value(0) == QSize(300, 75));
-	CHECK(damaged->icon().isNull());
+	CHECK(waitUntil([&] { return showsThumbnail(tall) && showsThumbnail(wide) && !showsText(damaged); }));
+
+	const QImage tallArea = paintedThumbnailArea(tall);
+	CHECK(tallArea.pixelColor(tallArea.width() / 2, 4) == QColor(Qt::darkCyan));
+	CHECK(tallArea.pixelColor(4, tallArea.height() / 2) != QColor(Qt::darkCyan));
+	const QImage wideArea = paintedThumbnailArea(wide);
+	CHECK(wideArea.pixelColor(4, wideArea.height() / 2) == QColor(Qt::darkCyan));
+	CHECK(wideArea.pixelColor(wideArea.width() / 2, 4) != QColor(Qt::darkCyan));
+	CHECK_FALSE(showsThumbnail(damaged));
 	CHECK(tiles()->visualItemRect(wide).size() == tiles()->visualItemRect(tall).size());
 	CHECK(tiles()->visualItemRect(damaged).size() == tiles()->visualItemRect(tall).size());
 }
@@ -105,11 +154,85 @@ TEST_CASE_METHOD(BrowserFixture, "The image browser only loads the thumbnails th
 	addImages(numberedNames(60));
 	openBrowser();
 	CHECK(waitForThumbnailsInView());
-	CHECK(numThumbnails() <= static_cast<int>(tilesInView().size()));
+
+	// The thumbnails that are only loaded from now on are red
+	QImage red(8, 8, QImage::Format_RGB32);
+	red.fill(Qt::red);
+	for (size_t i = 0; i < changer().numImages(); ++i)
+		REQUIRE(red.save(changer().image(i).imageFilePath()));
 
 	tiles()->verticalScrollBar()->setValue(tiles()->verticalScrollBar()->maximum());
+	CHECK(waitForThumbnailsInView(Qt::red));
+	// Those loaded before are kept
+	tiles()->verticalScrollBar()->setValue(0);
+	for (const QListWidgetItem* tile : thumbnailsInView())
+		CHECK(showsThumbnail(tile));
+
+	closeBrowser();
+	openBrowser();
+	CHECK(waitForThumbnailsInView(Qt::red));
+}
+
+TEST_CASE_METHOD(BrowserFixture, "The image browser shows a text while it loads a thumbnail", "[browser]")
+{
+	addImages({ "a" });
+	showBrowser();
+	REQUIRE(tiles()->count() == 1);
+	CHECK(showsText(tiles()->item(0)));
 	CHECK(waitForThumbnailsInView());
-	CHECK(numThumbnails() <= 30); // Two views of up to 12 tiles
+	CHECK_FALSE(showsText(tiles()->item(0)));
+}
+
+TEST_CASE_METHOD(BrowserFixture, "The image browser repaints a tile when its thumbnail is decoded", "[browser]")
+{
+	addImages({ "a" });
+	openBrowser();
+	CHECK(waitUntil([&] { return showsThumbnailWithoutRepaint(tiles()->item(0)); }));
+}
+
+TEST_CASE_METHOD(BrowserFixture, "The image browser tints the thumbnails of selected tiles", "[browser]")
+{
+	addImages({ "a", "b" });
+	openBrowser();
+	REQUIRE(waitForThumbnailsInView());
+
+	tiles()->item(0)->setSelected(true);
+	CHECK_FALSE(showsThumbnail(tiles()->item(0))); // The color is not that of the image
+	CHECK(showsThumbnail(tiles()->item(1)));
+
+	tiles()->clearSelection();
+	CHECK(showsThumbnail(tiles()->item(0)));
+}
+
+// Also holds with the environment variable QT_SCALE_FACTOR set to 1.25, 1.5, 1.75 or 2: the sizes are multiples of 4 for this reason
+TEST_CASE_METHOD(BrowserFixture, "The image browser copies an image that has the size of a thumbnail to the screen pixel by pixel", "[browser]")
+{
+	const double pixelRatio = window().devicePixelRatioF();
+	const auto [fileName, thumbnailSize, imageSize] = GENERATE(table<const char*, int, QSize>({
+		{ "wide.png", 200, QSize(200, 112) }, { "square@2x.png", 200, QSize(200, 200) }, { "tall.png", 300, QSize(168, 300) }
+	}));
+	CAPTURE(fileName, pixelRatio);
+	const QImage image = noise(imageSize * pixelRatio, 1);
+	REQUIRE(image.save(path(fileName)));
+	REQUIRE(changer().addImage(path(fileName)));
+
+	openBrowser();
+	// After a zoom, the thumbnail is decoded again in its new size
+	tiles()->setIconSize(QSize(thumbnailSize, thumbnailSize));
+	QCoreApplication::processEvents();
+	CHECK(waitUntil([&] {
+		const QImage area = paintedThumbnailArea(tiles()->item(0));
+		// Next to the center, whose exact place depends on rounding
+		const QPoint center((area.width() - image.width()) / 2, (area.height() - image.height()) / 2);
+		for (int y = center.y() - 3; y <= center.y() + 3; ++y)
+			for (int x = center.x() - 3; x <= center.x() + 3; ++x)
+			{
+				const QRect overlap = area.rect().intersected(image.rect().translated(x, y));
+				if (area.copy(overlap) == image.copy(overlap.translated(-x, -y)))
+					return true;
+			}
+		return false;
+	}));
 }
 
 TEST_CASE_METHOD(BrowserFixture, "The image browser has tiles only while it is open", "[browser]")

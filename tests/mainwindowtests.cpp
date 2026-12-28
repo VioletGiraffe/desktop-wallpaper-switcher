@@ -26,7 +26,6 @@ DISABLE_COMPILER_WARNINGS
 #include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
-#include <QRandomGenerator>
 #include <QScreen>
 #include <QSpinBox>
 #include <QSplitter>
@@ -42,17 +41,6 @@ RESTORE_COMPILER_WARNINGS
 #include <functional>
 #include <set>
 #include <string>
-
-// Every pixel differs from its neighbours, so that any resampling shows
-static QImage noise(QSize size, quint32 seed)
-{
-	QImage image(size, QImage::Format_RGB32);
-	QRandomGenerator generator(seed);
-	for (int y = 0; y < size.height(); ++y)
-		for (int x = 0; x < size.width(); ++x)
-			image.setPixel(x, y, 0xff000000 | generator.generate());
-	return image;
-}
 
 static QImage shownPixels(ImageThumbnailWidget& widget)
 {

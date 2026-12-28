@@ -9,6 +9,7 @@ DISABLE_COMPILER_WARNINGS
 #include "3rdparty/catch2/catch.hpp"
 
 #include <QAction>
+#include <QImage>
 #include <QSize>
 #include <QString>
 #include <QStringList>
@@ -30,6 +31,9 @@ namespace Catch {
 
 // Processes events until the condition holds. False if it still does not after 10 seconds.
 [[nodiscard]] bool waitUntil(const std::function<bool()>& condition);
+
+// An image of random pixels, in which any resampling shows
+[[nodiscard]] QImage noise(QSize size, quint32 seed);
 
 // The running app for one test, with an empty image list, its own folder and default settings, except that it switches in order and only on request.
 // The desktop wallpaper is never set. Images are referred to by their file names without the extension;

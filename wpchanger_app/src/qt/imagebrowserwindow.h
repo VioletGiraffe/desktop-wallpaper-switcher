@@ -4,15 +4,18 @@
 #include "compiler/compiler_warnings_control.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QCache>
+#include <QImage>
 #include <QMainWindow>
+#include <QSize>
 #include <QThreadPool>
 RESTORE_COMPILER_WARNINGS
 
 #include <deque>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
-class QImage;
 class QListWidgetItem;
 
 namespace Ui {
@@ -41,11 +44,14 @@ private:
 	void createTiles();
 	void removeAllTiles();
 
-	// Does nothing if the thumbnail has already been requested
-	void requestThumbnail(qulonglong imageId);
+	// The area for a thumbnail in a tile, in screen pixels
+	QSize thumbnailAreaSize() const;
+	// The thumbnail that fits in thumbnailAreaSize(), to be painted without scaling. A null image if the file cannot be decoded.
+	// Empty if there is none yet: it is then requested, and its tile is painted again when it is there.
+	std::optional<QImage> thumbnailOrRequest(qulonglong imageId);
 	// Decodes as many queued thumbnails as there are free threads
 	void startQueuedDecodes();
-	void onThumbnailDecoded(qulonglong imageId, const QImage& thumbnail);
+	void onThumbnailDecoded(qulonglong imageId, QSize areaSize, const QImage& thumbnail);
 	// Drops the queued requests and waits for the decodes in progress
 	void stopDecoding();
 
@@ -61,7 +67,17 @@ private:
 private:
 	struct Tile {
 		QListWidgetItem* item = nullptr;
-		bool thumbnailRequested = false;
+		QSize requestedAreaSize; // Of the thumbnail that is queued or being decoded. Not valid if there is none.
+	};
+
+	struct Thumbnail {
+		QImage image; // Null if the file cannot be decoded
+		QSize areaSize; // The thumbnailAreaSize() for which it was decoded
+	};
+
+	struct ThumbnailRequest {
+		qulonglong imageId;
+		QSize areaSize;
 	};
 
 	WallpaperChanger       & _wpChanger;
@@ -69,7 +85,10 @@ private:
 
 	std::unordered_map<qulonglong /*image id*/, Tile> _tiles;
 
-	std::deque<qulonglong /*image id*/> _thumbnailQueue;
+	// The cost is in bytes. The tiles in view are the last to lose their thumbnails, and all of them fit: they have no more pixels than the screen.
+	QCache<qulonglong /*image id*/, Thumbnail> _thumbnails{ 512 * 1024 * 1024 };
+	// Also holds outdated requests: only the one with the tile's requestedAreaSize is current
+	std::deque<ThumbnailRequest> _thumbnailQueue;
 	QThreadPool _decodingPool;
 	int _numDecodesInProgress = 0; // Includes finished decodes whose results are still to be delivered
 	bool _decodingPaused = false;

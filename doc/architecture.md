@@ -23,7 +23,8 @@ are untested since the move to Qt 6.12.
 - `MainWindow` - the list and the tray icon. The app lives in the tray, so closing the last window does not quit it.
   Every way to quit asks about unsaved changes on `QEvent::Quit`, in `MainWindow::eventFilter()`. A system shutdown asks earlier, on
   `commitDataRequest`, where the platform allows questions there (Windows, X11): Windows can no longer be stopped on `QEvent::Quit`.
-- `ImageBrowserWindow` - thumbnails, only for the tiles in view. The tiles exist only while the window is open.
+- `ImageBrowserWindow` - thumbnails, only for the tiles in view, decoded at their final size in screen pixels. Up to 512 MB of them are kept.
+  They and the tiles exist only while the window is open.
 - `DuplicateFileSearch` - finds different files with the same contents.
 - `moveImagesToTrashInteractive()` - every deletion the user asks for goes through it.
 - `ScopedApplicationLog` (qtutils) - keeps Qt messages and failed assertions in memory, for Help > Report a bug. Nothing is written to disk.
