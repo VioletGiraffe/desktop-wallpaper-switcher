@@ -280,11 +280,6 @@ bool MainWindow::event(QEvent * event)
 {
 	if(event->type() == QEvent::WindowStateChange && isMinimized())
 		QTimer::singleShot(0, this, &MainWindow::hide);
-	else if (event->type() == QEvent::Show && !_shownBefore)
-	{
-		_shownBefore = true;
-		QTimer::singleShot(0, this, &MainWindow::hide);
-	}
 
 	return QMainWindow::event(event);
 }

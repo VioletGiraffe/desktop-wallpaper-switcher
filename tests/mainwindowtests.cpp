@@ -48,14 +48,6 @@ static bool triggerExit(QAction* exitAction)
 	return appQuitsAfter([exitAction] { exitAction->trigger(); });
 }
 
-// The window hides itself after it is shown for the first time
-static void showAndKeepVisible(MainWindow& window)
-{
-	window.show();
-	REQUIRE(waitUntil([&window] { return !window.isVisible(); }));
-	window.show();
-}
-
 // Sent the way Qt delivers a click on the close button. QWidget::close() sends the window an event that is not spontaneous.
 static void clickCloseButton(MainWindow& window)
 {
@@ -63,11 +55,8 @@ static void clickCloseButton(MainWindow& window)
 	QCoreApplication::sendEvent(window.windowHandle(), &event);
 }
 
-TEST_CASE_METHOD(AppFixture, "The main window hides in the tray at the start and stays open when shown again", "[window]")
+TEST_CASE_METHOD(AppFixture, "The main window stays open when it is shown for the first time", "[window]")
 {
-	window().show();
-	CHECK(waitUntil([this] { return !window().isVisible(); }));
-
 	window().show();
 	QCoreApplication::processEvents();
 	CHECK(window().isVisible());
@@ -173,7 +162,7 @@ TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to
 TEST_CASE_METHOD(AppFixture, "Closing the main window hides it and keeps the app running", "[window][exit]")
 {
 	addImages({ "a" }); // An unsaved change: the app must not ask about it
-	showAndKeepVisible(window());
+	window().show();
 	for (int i = 0; i < 2; ++i)
 	{
 		CAPTURE(i);
@@ -190,7 +179,7 @@ TEST_CASE_METHOD(AppFixture, "Closing the main window hides it and keeps the app
 TEST_CASE_METHOD(AppFixture, "A visible main window does not stop the system from quitting the app", "[window][exit]")
 {
 	addImages({ "a" });
-	showAndKeepVisible(window());
+	window().show();
 	CHECK(appQuitsAfter([] { QApplication::quit(); }));
 	CHECK(dialogs.takeNumMessageBoxes() == 0); // The question belongs to QGuiApplication::commitDataRequest, which comes earlier
 }
@@ -207,7 +196,7 @@ TEST_CASE_METHOD(AppFixture, "Exit asks once about unsaved changes", "[window][e
 	const std::string windowState = GENERATE(as<std::string>{}, "never shown", "visible", "closed");
 	CAPTURE(windowState);
 	if (windowState != "never shown")
-		showAndKeepVisible(window());
+		window().show();
 	if (windowState == "closed")
 		clickCloseButton(window());
 	addImages({ "a" });

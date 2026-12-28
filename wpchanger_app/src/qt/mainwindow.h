@@ -164,7 +164,6 @@ private:
 	QProgressBar                  _progressBar;
 	QLabel                        _statusBarNumImages;
 
-	bool                          _shownBefore = false;
 	bool                          _offeringToSaveList = false;
 
 	std::map<qulonglong /*id*/, QtImageListItem* /*item*/> _imageListWidgetItems;
