@@ -83,9 +83,15 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(ui->actionFind_duplicate_list_entries, &QAction::triggered, this, &MainWindow::selectDuplicateEntries);
 	connect(ui->actionRemove_Non_Existent_Entries, &QAction::triggered, this, &MainWindow::removeNonExistingEntries);
 	connect(ui->actionExit, &QAction::triggered, this, &MainWindow::exitApp);
-	// The system is shutting down or logging off. It ends the app without exitApp().
+	qApp->installEventFilter(this); // For QEvent::Quit
+	// The system is shutting down or logging off.
+	// On Windows this is the last chance to stop it: QEvent::Quit comes too late.
+	// On macOS questions are not allowed here: eventFilter() asks on QEvent::Quit, which can still stop it.
 	connect(qApp, &QGuiApplication::commitDataRequest, this, [this](QSessionManager& sessionManager) {
-		if (_wpChanger.isListModified() && sessionManager.allowsInteraction() && !offerToSaveList())
+		if (!_wpChanger.isListModified() || !sessionManager.allowsInteraction())
+			return;
+		_discardConfirmed = offerToSaveList();
+		if (!_discardConfirmed)
 			sessionManager.cancel();
 	});
 	connect(ui->actionReport_a_Bug, &QAction::triggered, this, &MainWindow::reportBug);
@@ -158,6 +164,7 @@ void MainWindow::updateImageList(bool totalUpdate)
 	disconnect(ui->_imageList, &QTreeWidget::currentItemChanged, this, &MainWindow::onImgSelected);
 	CTimeElapsed stopWatch(true);
 
+	_discardConfirmed = false;
 	updateWindowTitle();
 
 	if (totalUpdate)
@@ -283,6 +290,18 @@ bool MainWindow::event(QEvent * event)
 	return QMainWindow::event(event);
 }
 
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+	// Every way to quit sends this event, before any window closes. Ignoring it keeps the app running.
+	if (event->type() == QEvent::Quit && watched == qApp && !_discardConfirmed && !offerToSaveList())
+	{
+		event->ignore();
+		return true;
+	}
+
+	return QMainWindow::eventFilter(watched, event);
+}
+
 void MainWindow::closeEvent(QCloseEvent* event)
 {
 	// Spontaneous: the user closes the window. Otherwise the app is quitting, and ignoring the event would stop that.
@@ -296,8 +315,8 @@ void MainWindow::closeEvent(QCloseEvent* event)
 
 void MainWindow::exitApp()
 {
-	if (offerToSaveList())
-		QApplication::quit();
+	_discardConfirmed = false; // An answer given for a shutdown that was cancelled since does not count
+	QApplication::quit();
 }
 
 // Launch the search UI
@@ -492,6 +511,7 @@ void MainWindow::displayModeChosen(int comboBoxIndex)
 	}
 	ui->_imageList->resizeColumnToContents(DisplayModeColumn);
 
+	_discardConfirmed = false;
 	updateWindowTitle();
 }
 

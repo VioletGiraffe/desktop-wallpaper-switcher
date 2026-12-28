@@ -36,6 +36,7 @@ public:
 
 protected:
 	virtual bool event(QEvent * event);
+	bool eventFilter(QObject* watched, QEvent* event) override;
 	void closeEvent(QCloseEvent* event) override;
 
 private slots:
@@ -163,6 +164,9 @@ private:
 	QLabel                        _statusBarNumImages;
 
 	bool                          _offeringToSaveList = false;
+	// The user agreed to lose the current changes when the system asked to shut down: the quit that follows must not ask again.
+	// Reset when the list changes.
+	bool                          _discardConfirmed = false;
 
 	std::map<qulonglong /*id*/, QtImageListItem* /*item*/> _imageListWidgetItems;
 };

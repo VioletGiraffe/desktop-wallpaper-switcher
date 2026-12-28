@@ -236,12 +236,27 @@ TEST_CASE_METHOD(AppFixture, "Closing the main window hides it and keeps the app
 	CHECK(changer().isListModified());
 }
 
-TEST_CASE_METHOD(AppFixture, "A visible main window does not stop the system from quitting the app", "[window][exit]")
+// On macOS: Quit in the Dock, logging out
+TEST_CASE_METHOD(AppFixture, "The app asks about unsaved changes when the system quits it", "[window][exit]")
 {
+	const bool windowVisible = GENERATE(false, true);
+	CAPTURE(windowVisible);
+	if (windowVisible)
+		window().show();
 	addImages({ "a" });
-	window().show();
-	CHECK(appQuitsAfter([] { QApplication::quit(); }));
-	CHECK(dialogs.takeNumMessageBoxes() == 0); // The question belongs to QGuiApplication::commitDataRequest, which comes earlier
+
+	SECTION("Cancel keeps the app running and its windows open")
+	{
+		dialogs.answer({ QMessageBox::Cancel });
+		CHECK_FALSE(appQuitsAfter([] { QApplication::quit(); }));
+		CHECK(window().isVisible() == windowVisible);
+	}
+	SECTION("Discard quits")
+	{
+		dialogs.answer({ QMessageBox::Discard });
+		CHECK(appQuitsAfter([] { QApplication::quit(); }));
+	}
+	CHECK(dialogs.takeNumMessageBoxes() == 1);
 }
 
 TEST_CASE_METHOD(AppFixture, "Exit without unsaved changes quits without a question", "[window][exit]")

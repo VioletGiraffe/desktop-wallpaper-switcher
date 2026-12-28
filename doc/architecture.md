@@ -20,8 +20,9 @@ are untested since the move to Qt 6.12.
 - `WallpaperChanger` - the current wallpaper, the switching order, the history and the countdown. `main()` creates it and passes it to
   the windows, which it must outlive.
 - `ImageList` - the list, its file format and the deletion of image files. Owned by `WallpaperChanger`, its only user.
-- `MainWindow` - the list and the tray icon. The app lives in the tray, so closing the last window does not quit it: only
-  `MainWindow::exitApp()` and the system's shutdown do. Both ask about unsaved changes.
+- `MainWindow` - the list and the tray icon. The app lives in the tray, so closing the last window does not quit it.
+  Every way to quit asks about unsaved changes on `QEvent::Quit`, in `MainWindow::eventFilter()`. A system shutdown asks earlier, on
+  `commitDataRequest`, where the platform allows questions there (Windows, X11): Windows can no longer be stopped on `QEvent::Quit`.
 - `ImageBrowserWindow` - thumbnails, only for the tiles in view. The tiles exist only while the window is open.
 - `DuplicateFileSearch` - finds different files with the same contents.
 - `moveImagesToTrashInteractive()` - every deletion the user asks for goes through it.
