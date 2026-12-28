@@ -34,8 +34,6 @@ public:
 	explicit MainWindow(WallpaperChanger& wpChanger, QWidget *parent = nullptr);
 	~MainWindow();
 
-	void loadGeometry();
-
 protected:
 	virtual bool event(QEvent * event);
 	void closeEvent(QCloseEvent* event) override;
@@ -143,8 +141,6 @@ private:
 	// False if saving failed
 	bool saveImageListTo(const QString& filename);
 	void setCurrentListFile(const QString& filename);
-
-	void saveGeometryToSettings();
 
 	void updateWindowTitle();
 

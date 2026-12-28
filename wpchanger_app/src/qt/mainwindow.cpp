@@ -8,6 +8,7 @@
 #include "settings/csettings.h"
 #include "assert/advanced_assert.h"
 #include "timing/ctimeelapsed.h"
+#include "widgets/cpersistenceenabler.h"
 #include "widgets/widgetutils.h"
 
 DISABLE_COMPILER_WARNINGS
@@ -26,7 +27,6 @@ DISABLE_COMPILER_WARNINGS
 #include <QDebug>
 #include <QMimeData>
 #include <QStringBuilder>
-#include <QHeaderView>
 #include <QDesktopServices>
 #include <QMenu>
 #include <QScopedValueRollback>
@@ -47,6 +47,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	_duplicateFileSearch(wpChanger)
 {
 	ui->setupUi(this);
+	enablePersistence(this, "MainWindow");
 
 	_trayIcon.setParent(this);
 	_trayIcon.show();
@@ -82,7 +83,6 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(ui->actionExit, &QAction::triggered, this, &MainWindow::exitApp);
 	// The system is shutting down or logging off. It ends the app without exitApp().
 	connect(qApp, &QGuiApplication::commitDataRequest, this, [this](QSessionManager& sessionManager) {
-		saveGeometryToSettings();
 		if (_wpChanger.isListModified() && sessionManager.allowsInteraction() && !offerToSaveList())
 			sessionManager.cancel();
 	});
@@ -267,30 +267,12 @@ bool MainWindow::offerToSaveList()
 	}
 }
 
-void MainWindow::loadGeometry()
-{
-	CSettings s;
-	restoreGeometry( s.value(SETTINGS_WINDOW_GEOMETRY).toByteArray());
-	restoreState( s.value(SETTINGS_WINDOW_STATE).toByteArray());
-	ui->_imageList->header()->restoreGeometry(s.value(SETTINGS_LIST_GEOMETRY).toByteArray());
-	ui->_imageList->header()->restoreState(s.value(SETTINGS_LIST_STATE).toByteArray());
-}
-
 bool MainWindow::event(QEvent * event)
 {
 	if(event->type() == QEvent::WindowStateChange && isMinimized())
 		QTimer::singleShot(0, this, &MainWindow::hide);
 
 	return QMainWindow::event(event);
-}
-
-void MainWindow::saveGeometryToSettings()
-{
-	CSettings s;
-	s.setValue(SETTINGS_WINDOW_GEOMETRY, saveGeometry());
-	s.setValue(SETTINGS_WINDOW_STATE, saveState());
-	s.setValue(SETTINGS_LIST_GEOMETRY, ui->_imageList->header()->saveGeometry());
-	s.setValue(SETTINGS_LIST_STATE, ui->_imageList->header()->saveState());
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
@@ -306,7 +288,6 @@ void MainWindow::closeEvent(QCloseEvent* event)
 
 void MainWindow::exitApp()
 {
-	saveGeometryToSettings();
 	if (offerToSaveList())
 		QApplication::quit();
 }

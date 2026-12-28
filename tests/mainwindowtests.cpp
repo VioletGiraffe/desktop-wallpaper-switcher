@@ -10,13 +10,14 @@ DISABLE_COMPILER_WARNINGS
 #include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QFile>
+#include <QHeaderView>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
 #include <QMimeData>
 #include <QPushButton>
-#include <QSettings>
 #include <QSpinBox>
+#include <QSplitter>
 #include <QStatusBar>
 #include <QStatusTipEvent>
 #include <QTimer>
@@ -60,6 +61,42 @@ TEST_CASE_METHOD(AppFixture, "The main window stays open when it is shown for th
 	window().show();
 	QCoreApplication::processEvents();
 	CHECK(window().isVisible());
+}
+
+TEST_CASE_METHOD(AppFixture, "The main window's layout is the same after a restart", "[window][restart]")
+{
+	const auto splitter = [this] { return window().findChild<QSplitter*>("splitter"); };
+	const auto header = [this] { return window().findChild<QTreeWidget*>("_imageList")->header(); };
+
+	addImages({ "a" });
+	saveAsActiveList();
+	restartApp(); // Loading the list fits the columns to their contents. The saved widths must win over that.
+	window().show();
+	window().resize(700, 500);
+	QCoreApplication::processEvents();
+
+	const QList<int> defaultSizes = splitter()->sizes();
+	splitter()->setSizes({ defaultSizes[0] + 40, defaultSizes[1] - 40 });
+	const QList<int> sizes = splitter()->sizes();
+	REQUIRE(sizes != defaultSizes);
+	const int columnWidth = header()->sectionSize(ImageFormatColumn) + 30;
+	header()->resizeSection(ImageFormatColumn, columnWidth);
+	clickCloseButton(window());
+
+	SECTION("The window is opened after the restart")
+	{
+		restartApp();
+	}
+	SECTION("The app was started once in between without opening the window")
+	{
+		restartApp();
+		restartApp();
+	}
+	window().show();
+	QCoreApplication::processEvents();
+	CHECK(window().size() == QSize(700, 500));
+	CHECK(splitter()->sizes() == sizes);
+	CHECK(header()->sectionSize(ImageFormatColumn) == columnWidth);
 }
 
 TEST_CASE_METHOD(AppFixture, "Dropped files are reported as copied although a move is proposed", "[window]")
@@ -188,7 +225,6 @@ TEST_CASE_METHOD(AppFixture, "Exit without unsaved changes quits without a quest
 {
 	CHECK(triggerExit(action("actionExit")));
 	CHECK(dialogs.takeNumMessageBoxes() == 0);
-	CHECK(QSettings().contains(SETTINGS_WINDOW_GEOMETRY));
 }
 
 TEST_CASE_METHOD(AppFixture, "Exit asks once about unsaved changes", "[window][exit]")

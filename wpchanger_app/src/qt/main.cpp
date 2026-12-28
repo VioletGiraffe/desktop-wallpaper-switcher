@@ -27,7 +27,6 @@ int main(int argc, char *argv[])
 
 	WallpaperChanger wpChanger;
 	MainWindow w(wpChanger);
-	w.loadGeometry();
 	// The app starts in the tray, so the window is not shown.
 	// winId() creates its native window: the app needs one to notice the system's shutdown, see MainWindow::closeEvent().
 	w.winId();
