@@ -1,0 +1,45 @@
+# Build, tests and releases
+
+Setup and the basic commands are in the [README](../README.md). Architecture: [architecture.md](architecture.md).
+
+## Projects
+
+There are two qmake roots, so that the app builds without the tests: `WallpaperSwitcher.pro` and `Tests.pro`. `global.pri` holds the
+compiler settings and output directories for all projects, `cpputils` and `qtutils` included. New files in the source folders are picked
+up on the next qmake run, which the scripts always do.
+
+## Scripts
+
+| Script | Does |
+|---|---|
+| `scripts\build.bat` | Builds the app. `-Configuration debug`, `-Rebuild` |
+| `scripts\run_tests.bat` | Builds and runs the tests. `-Configuration debug`, `-BuildOnly`, `-NoBuild`; other arguments go to Catch2 |
+| `installer\create_installer.bat` | Builds the app and `installer\WallpaperSwitcher.exe` |
+| `update_repository.bat`, `.sh` | Pulls the repository, then the latest default branch of every submodule |
+
+- Release is the default configuration. Output goes to `bin\<configuration>`.
+- The `.bat` files start the `.ps1` files beside them. The build scripts share `scripts\environment.ps1`, which finds Qt and MSVC.
+- Exit codes of the build scripts: 1 for a build or test failure, 2 for an incomplete environment.
+- macOS and Linux have no build script.
+
+## Tests
+
+- The tests define their own `setDesktopWallpaper()`, so they cannot change the wallpaper. This only links while `desktopwallpaper.cpp`
+  defines nothing else that is used elsewhere.
+- Windows and dialogs are offscreen, and settings go to a temporary folder.
+- Each test case gets a fresh app from `AppFixture`. Its `DialogAnswers` closes every message box and file dialog; a message box that the
+  test did not expect fails it.
+- Not covered: the Windows calls that set the wallpaper, `main()`, the tray icon and the installer.
+
+## CI
+
+`.github/workflows/CI.yml` runs the tests on Windows, then builds the installer and uploads it. It uses a trimmed Qt kit from
+`VioletGiraffe/qt-for-win`: a new Qt module may be missing there.
+
+## Release
+
+1. Set `VERSION` in `wpchanger_app/wpchanger_app.pro`. The exe, the installer and the About dialog take it from there.
+2. Commit, and tag the commit with the same number.
+3. Publish the installer that CI built for that commit.
+
+The installer first removes the 32-bit versions (up to 1.1.0): a 64-bit installer does not detect them by itself.

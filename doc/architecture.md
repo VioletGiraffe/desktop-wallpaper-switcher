@@ -1,0 +1,51 @@
+# Architecture
+
+For developers. See also [guidelines.md](guidelines.md) and [build.md](build.md).
+
+## Projects
+
+| Project | Contents |
+|---|---|
+| `image/` | `Image`: a file with its stored parameters (`ImgParams`) and an id. The display modes |
+| `wpchanger/` | The logic without UI: `ImageList`, `WallpaperChanger`, `setDesktopWallpaper()` |
+| `wpchanger_app/` | The Qt Widgets app |
+| `tests/` | Catch2 tests; the app's sources are compiled in |
+| `qtutils/`, `cpputils/`, `cpp-template-utils/` | Shared libraries, submodules |
+
+The code is kept portable: only `setDesktopWallpaper()` is specific to Windows, and it always fails elsewhere. The macOS and Linux builds
+are untested since the move to Qt 6.12.
+
+## Main classes
+
+- `WallpaperChanger` - the current wallpaper, the switching order, the history and the countdown. `main()` creates it and passes it to
+  the windows, which it must outlive.
+- `ImageList` - the list, its file format and the deletion of image files. Owned by `WallpaperChanger`, its only user.
+- `MainWindow` - the list and the tray icon. The app lives in the tray, so closing the last window does not quit it: only
+  `MainWindow::closeEvent()` does.
+- `ImageBrowserWindow` - thumbnails, only for the tiles in view. The tiles exist only while the window is open.
+- `DuplicateFileSearch` - finds different files with the same contents.
+- `moveImagesToTrashInteractive()` - every deletion the user asks for goes through it.
+
+`WallpaperChanger` reports to the windows and `DuplicateFileSearch` through the `WallpaperWatcher` interface (`CallbackCaller` in cpp-template-utils). A subscriber
+must unsubscribe before it is destroyed.
+
+## Images
+
+Refer to an image by its id, not its index, wherever the list can change in between: while a dialog is open or in a queued call.
+An id is new each time the image is added or loaded, so it is never saved. The settings store paths.
+
+## Threads
+
+Only two things run outside the UI thread, and neither may touch the list or a widget there:
+- Thumbnail decoding, on a `QThreadPool` that `ImageBrowserWindow` owns.
+- `DuplicateFileSearch`, on one `CInterruptableThread`.
+
+Both work on copies and deliver results by queued calls. Both stop reading between `aboutToDeleteFiles()` and `finishedDeletingFiles()`,
+because Windows neither moves nor deletes an open file. New code that opens image files in the background has to do the same.
+
+## Stored data
+
+- **Settings:** `QSettings`, organization `VGSoft`, application `WPChanger`. The keys are in `settings.h`.
+- **Image lists (`.wil`):** one record per image, without a header: the path's length in bytes (32-bit), the path in UTF-8, and `ImgParams`
+  as it is in memory. Existing files therefore fix the layout of `ImgParams` and the values of `IMGFORMAT` and `WPOPTIONS`: only add
+  new values.

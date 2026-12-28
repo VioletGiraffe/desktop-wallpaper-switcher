@@ -12,6 +12,8 @@ On Windows:
 * Run `scripts\run_tests.bat` to build and run the tests. They change neither your wallpaper nor the app's settings.
 * Run `installer\create_installer.bat` to build the app and its installer. It needs Inno Setup 6.
 
+For developers: [architecture](doc/architecture.md); [guidelines](doc/guidelines.md); [build, tests and releases](doc/build.md).
+
 ### Download
 Only Windows version is available for now (64-bit Windows 10 and 11).
 
