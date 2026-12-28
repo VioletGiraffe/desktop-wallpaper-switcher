@@ -382,7 +382,7 @@ TEST_CASE_METHOD(AppFixture, "Exit while the question about unsaved changes is o
 	CHECK(listedImages() == QStringList{ "a", "b" });
 }
 
-TEST_CASE_METHOD(AppFixture, "The About dialog shows the app's version", "[window]")
+TEST_CASE_METHOD(AppFixture, "The About dialog shows the version and the first year of the app and the components by others", "[window]")
 {
 	const QString previousVersion = QApplication::applicationVersion();
 	QApplication::setApplicationVersion("12.34.56");
@@ -400,7 +400,14 @@ TEST_CASE_METHOD(AppFixture, "The About dialog shows the app's version", "[windo
 	action("action_About")->trigger();
 	QApplication::setApplicationVersion(previousVersion);
 
-	CHECK(texts.join('\n').contains("Version 12.34.56 "));
+	const QString text = texts.join('\n');
+	CHECK(text.contains("Version 12.34.56 "));
+	CHECK(text.contains("©2013 "));
+	for (const char* project : { "https://github.com/martinus/unordered_dense", "https://github.com/Naios/function2", "https://github.com/catchorg/Catch2/tree/v2.x" })
+	{
+		CAPTURE(project);
+		CHECK(text.contains(project));
+	}
 }
 
 TEST_CASE_METHOD(AppFixture, "Report a bug shows the application log", "[window]")

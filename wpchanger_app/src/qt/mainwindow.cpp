@@ -469,7 +469,16 @@ void MainWindow::reportBug()
 //Request to show "About" window
 void MainWindow::onActionAboutTriggered()
 {
-	CAboutDialog(QApplication::applicationVersion(), this).exec();
+	// Qt is not listed: the dialog's version line shows it. The licenses are in NOTICE.
+	const CAboutDialog::Acknowledgement acknowledgements[] = {
+		{ "Hash map", "unordered_dense by martinus", "https://github.com/martinus/unordered_dense", "MIT" },
+		{ "Move-only function wrapper", "function2 by Naios", "https://github.com/Naios/function2", "BSL 1.0" },
+		{ "Unit testing framework", "Catch2 v2 by catchorg", "https://github.com/catchorg/Catch2/tree/v2.x", "BSL 1.0" },
+	};
+
+	CAboutDialog dialog(QApplication::applicationVersion(), this, "2013");
+	dialog.addAcknowledgements(acknowledgements);
+	dialog.exec();
 }
 
 //Triggers a dialog window to add images to a list
