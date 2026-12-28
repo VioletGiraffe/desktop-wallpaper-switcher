@@ -1,22 +1,8 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# LF in the repository and in the working tree, on every platform, so that what is on disk is byte-for-byte what is
+# committed. This only ever acts when something writes CRLF, which `git add` then normalizes back; text=auto keeps
+# git's hands off the binaries rather than corrupting them.
+* text=auto eol=lf
 
-# Custom for Visual Studio
-*.cs     diff=csharp
-*.sln    merge=union
-*.csproj merge=union
-*.vbproj merge=union
-*.fsproj merge=union
-*.dbproj merge=union
-
-# Standard to msysgit
-*.doc	 diff=astextplain
-*.DOC	 diff=astextplain
-*.docx diff=astextplain
-*.DOCX diff=astextplain
-*.dot  diff=astextplain
-*.DOT  diff=astextplain
-*.pdf  diff=astextplain
-*.PDF	 diff=astextplain
-*.rtf	 diff=astextplain
-*.RTF	 diff=astextplain
+# cmd.exe is unreliable reading LF-only batch files, notably around goto and its labels, so these alone are CRLF on
+# disk. Their blobs are still LF, as git stores every text file.
+*.bat text eol=crlf
