@@ -7,6 +7,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QImageReader>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTreeWidget>
@@ -127,6 +128,34 @@ TEST_CASE_METHOD(ListFixture, "Changes to the list count as unsaved", "[list]")
 		CHECK(changer().isListModified());
 		CHECK(titleShowsUnsavedMark());
 	}
+}
+
+TEST_CASE("Files are supported by their extension if Qt can read the format", "[list]")
+{
+	for (const QByteArray& format : QImageReader::supportedImageFormats())
+	{
+		CAPTURE(format.toStdString());
+		CHECK(WallpaperChanger::isSupportedImageFile("C:/Folder/image." + format));
+		CHECK(WallpaperChanger::isSupportedImageFile("C:/Folder/image." + format.toUpper()));
+	}
+	for (const char* path : { "photo.jpg.txt", "folder.png/readme", "folder.png/notes.txt", "jpg", "image.", "" })
+	{
+		CAPTURE(path);
+		CHECK_FALSE(WallpaperChanger::isSupportedImageFile(path));
+	}
+}
+
+TEST_CASE_METHOD(ListFixture, "The dimensions are shown also if Qt only has them after decoding", "[list]")
+{
+	QImage image(8, 4, QImage::Format_RGB32);
+	image.fill(Qt::darkCyan);
+	REQUIRE(image.save(path("a.bmp")));
+	// A negative height means that the rows are stored from top to bottom. QImageReader::size() is not valid then.
+	static constexpr int HeightOffset = 22;
+	writeFile("a.bmp", readFile("a.bmp").replace(HeightOffset, sizeof(int), bytesOf(-4)));
+
+	REQUIRE(changer().addImage(path("a.bmp")));
+	CHECK(window().findChild<QTreeWidget*>("_imageList")->topLevelItem(0)->text(DimensionsColumn) == "8x4");
 }
 
 TEST_CASE_METHOD(ListFixture, "The bits per pixel are shown with two decimals", "[list]")

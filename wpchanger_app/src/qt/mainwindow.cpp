@@ -435,7 +435,7 @@ void MainWindow::onAddImagesTriggered()
 		this,
 		"Select one or more images to add",
 		location,
-		"Images (*.png *.bmp *.jpg *.jpeg *.gif)");
+		"Images (*." + WallpaperChanger::supportedImageFileExtensions().join(" *.") + ")");
 
 	if (! (images.empty() ))
 	{

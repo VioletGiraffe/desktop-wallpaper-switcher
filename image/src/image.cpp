@@ -5,6 +5,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QDir>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QSize>
 #include <QCryptographicHash>
 #include <QUuid>
 #include <QFile>
@@ -43,8 +44,11 @@ bool Image::loadFromFile( const QString& filename )
 		_isValid = reader.canRead();
 		if (_isValid)
 		{
-			_params._width = reader.size().width();
-			_params._height = reader.size().height();
+			QSize size = reader.size();
+			if (!size.isValid()) // Before decoding, ICNS images have no size, and BMP images stored from top to bottom have a negative height
+				size = reader.read().size();
+			_params._width = size.width();
+			_params._height = size.height();
 			_params._fileSize = (int)info.size();
 		}
 	}

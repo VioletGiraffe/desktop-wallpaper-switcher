@@ -5,8 +5,10 @@
 #include "assert/advanced_assert.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QByteArray>
 #include <QDebug>
 #include <QFileInfo>
+#include <QImageReader>
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
@@ -327,23 +329,20 @@ void WallpaperChanger::removeObsoleteImagesFromHistory()
 		_previousWallPapers.setCurrentIndex(newCurrentIndex);
 }
 
-bool WallpaperChanger::isSupportedImageFile( const QString& file )
+const QStringList& WallpaperChanger::supportedImageFileExtensions()
 {
-	bool supported = false;
-	QString fileToLower (file.toLower());
-	if (fileToLower.contains(".jpg")  ||
-		fileToLower.contains(".jpeg") ||
-		fileToLower.contains(".bmp")  ||
-		fileToLower.contains(".png")  ||
-		fileToLower.contains(".gif") ||
-		fileToLower.contains(".tif")  ||
-		fileToLower.contains(".tiff")
-		)
-	{
-		supported = true;
-	}
+	static const QStringList extensions = [] {
+		QStringList result;
+		for (const QByteArray& format : QImageReader::supportedImageFormats())
+			result.push_back(QString::fromLatin1(format));
+		return result;
+	}();
+	return extensions;
+}
 
-	return supported;
+bool WallpaperChanger::isSupportedImageFile(const QString& file)
+{
+	return supportedImageFileExtensions().contains(QFileInfo(file).suffix(), Qt::CaseInsensitive);
 }
 
 //Switching

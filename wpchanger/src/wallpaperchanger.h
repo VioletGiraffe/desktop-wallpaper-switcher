@@ -9,6 +9,7 @@
 DISABLE_COMPILER_WARNINGS
 #include <QElapsedTimer>
 #include <QString>
+#include <QStringList>
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
@@ -68,6 +69,8 @@ public:
 	// Interval between wallpaper switching in seconds
 	static int interval();
 
+	// The extensions of all formats that Qt can read, in lower case, without the dot. Requires a QCoreApplication: Qt looks for its image plugins once.
+	static const QStringList& supportedImageFileExtensions();
 	static bool isSupportedImageFile(const QString& file);
 
 // Switching

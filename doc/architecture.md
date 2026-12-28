@@ -52,3 +52,4 @@ because Windows neither moves nor deletes an open file. New code that opens imag
 - **Image lists (`.wil`):** one record per image, without a header: the path's length in bytes (32-bit), the path in UTF-8, and `ImgParams`
   as it is in memory. Existing files therefore fix the layout of `ImgParams` and the values of `WPOPTIONS`: only add new values.
   `IMGFORMAT` is no longer used.
+- **`Wallpaper.bmp`**, in the app's local data folder: a copy of the current wallpaper, if Windows may be unable to read its format.
