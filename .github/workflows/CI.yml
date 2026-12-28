@@ -54,6 +54,53 @@ jobs:
         path: installer/WallpaperSwitcher.exe
         archive: false
 
+  macos:
+    name: macOS tests and app
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: recursive
+
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: '6.12.1'
+        archives: 'qtbase icu qtsvg'
+        modules: 'qtimageformats' # WebP and TIFF, as in the Windows kit
+        cache: true
+
+    - name: Build the tests
+      run: scripts/run_tests.sh build
+
+    - name: Run the tests
+      run: scripts/run_tests.sh nobuild
+      # A test that hangs would hold the job for hours otherwise
+      timeout-minutes: 5
+
+    - name: Build the app
+      run: scripts/build.sh
+
+    - name: Create the DMG
+      run: installer/create_dmg.sh "$QT_ROOT_DIR"
+
+    - name: Start the app
+      timeout-minutes: 1
+      # Without the variables that point to the Qt kit: the libraries have to come from the app's bundle. kill fails if the app has already ended.
+      run: |
+        env -i HOME="$HOME" bin/release/WallpaperSwitcher.app/Contents/MacOS/WallpaperSwitcher &
+        app=$!
+        sleep 5
+        kill "$app"
+
+    - name: Upload the DMG
+      uses: actions/upload-artifact@v7
+      with:
+        path: WallpaperSwitcher.dmg
+        archive: false
+
   create-release:
     name: Create release
     needs: windows-installer

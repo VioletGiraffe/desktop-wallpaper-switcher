@@ -20,14 +20,16 @@ up on the next qmake run, which the scripts always do.
 - Release is the default configuration. Output goes to `bin\<configuration>`.
 - The `.bat` files start the `.ps1` files beside them. The build scripts share `scripts\environment.ps1`, which finds Qt and MSVC.
 - Exit codes of the build scripts: 1 for a build or test failure, 2 for an incomplete environment.
-- macOS and Linux have no build script.
+- On macOS: `scripts/build.sh` and `scripts/run_tests.sh`, with `debug` as the first argument for a debug build. They share
+  `scripts/environment.sh`, which finds Qt. `installer/create_dmg.sh <Qt directory>` packs the release build.
+- Linux: the same `.sh` build scripts, untested. There is no package.
 
 ## Tests
 
 - The tests define their own `setDesktopWallpaper()`, so they cannot change the wallpaper. This only links while `desktopwallpaper.cpp`
   defines nothing else that is used elsewhere.
 - Windows and dialogs are offscreen, and settings go to a temporary folder.
-- `run_tests` runs the tests in two processes at the same time, unless it gets `-NoSplit` or Catch2 arguments. Tests must therefore not
+- On Windows, `run_tests` runs the tests in two processes at the same time, unless it gets `-NoSplit` or Catch2 arguments. Tests must therefore not
   share anything outside their own temporary folders.
 - Each test case gets a fresh app from `AppFixture`. Its `DialogAnswers` closes every message box and file dialog; a message box that the
   test did not expect fails it.
@@ -41,8 +43,11 @@ to `app-icon.svg`, or to `app-icon-small.svg` for the 16 and 20 px sizes, run th
 
 ## CI
 
-`.github/workflows/CI.yml` runs the tests on Windows, then builds the installer and uploads it. For a tag it also creates a draft release.
-It uses a trimmed Qt kit from `VioletGiraffe/qt-for-win`: a new Qt module may be missing there.
+`.github/workflows/CI.yml` runs the tests on Windows and macOS, then builds the installer and the DMG and uploads them. For a tag it also creates
+a draft release, with the Windows installer only.
+
+- **Windows** uses a trimmed Qt kit from `VioletGiraffe/qt-for-win`: a new Qt module may be missing there.
+- **macOS** installs only the parts of Qt that the job lists: a new Qt module has to be added there.
 
 ## Release
 

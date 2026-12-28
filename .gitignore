@@ -227,6 +227,8 @@ pip-log.txt
 /.vs/
 .qmake.stash
 /scripts/local-env.ps1
+/scripts/local-env.sh
+/WallpaperSwitcher.dmg
 /wpchanger_app/WallpaperSwitcher_resource.rc
 /.qtc_clangd/
 /.qtcreator/

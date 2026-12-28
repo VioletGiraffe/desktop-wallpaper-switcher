@@ -36,6 +36,8 @@ mac* | linux* {
 }
 
 mac* {
+	QMAKE_MACOSX_DEPLOYMENT_TARGET = 14.4 # What the Qt kit's own libraries are built for
+
 	# Qt frameworks as system headers: moc output includes them outside DISABLE_COMPILER_WARNINGS
 	QMAKE_CXXFLAGS += -iframework $$[QT_INSTALL_LIBS]
 	# Qt headers use ARM ACLE intrinsics without including arm_acle.h
