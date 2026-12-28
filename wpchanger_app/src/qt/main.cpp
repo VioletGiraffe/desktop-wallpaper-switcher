@@ -16,6 +16,9 @@ int main(int argc, char *argv[])
 	// No limit: the default of 256 MB rejects images over 67 megapixels
 	QImageReader::setAllocationLimit(0);
 
+	// The app runs in the tray without visible windows. Closing the main window quits it: see MainWindow::closeEvent().
+	QApplication::setQuitOnLastWindowClosed(false);
+
 	MainWindow w;
 	w.loadGeometry();
 	w.show();

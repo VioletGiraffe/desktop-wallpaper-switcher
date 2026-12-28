@@ -58,7 +58,12 @@ public:
 	// Returns true if image physically exists on disk
 	bool imageExists(size_t index) const;
 
-	bool saveList(const QString& filename) const;
+	void setStretchMode(size_t idx, WPOPTIONS mode);
+
+	// Whether the list has changed since it was last saved or loaded
+	bool isListModified() const;
+	bool saveList(const QString& filename);
+	// The current list stays unchanged on failure.
 	// Restores the saved current wallpaper and the place in the switching order, if the list has these images. Does not set the wallpaper.
 	bool loadList(const QString& filename);
 
@@ -101,7 +106,7 @@ private:
 	size_t indexByPath(const QString& path) const;
 
 	// Saves the current wallpaper and the next one in order to the settings.
-	// Must be called after every change to either, except in listCleared(): a list that fails to load must not overwrite the saved ones.
+	// Must be called after every change to either, except in listCleared(): listChanged() always follows it.
 	void savePosition() const;
 
 	// Requires an up to date _indexById. The current history position stays on its image. If that image is gone,

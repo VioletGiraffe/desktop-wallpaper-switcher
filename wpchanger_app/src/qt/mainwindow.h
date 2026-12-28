@@ -80,10 +80,10 @@ private slots:
 	void openSettings();
 
 // Save-load
-	// Ctrl+Shift+S
-	void saveImageListAs();
-	// Ctrl+S
-	void saveImageList();
+	// Ctrl+Shift+S. False if the user cancelled or saving failed.
+	bool saveImageListAs();
+	// Ctrl+S. False if the user cancelled or saving failed.
+	bool saveImageList();
 	// Ctrl+L
 	void loadImageList();
 
@@ -136,7 +136,15 @@ private:
 
 	void addImagesFromDirecoryRecursively(const QString& dir);
 
-	void promptToSaveList();
+	// Asks whether to save the list if it has unsaved changes. False if the changes would be lost without the user's consent:
+	// the caller must then keep the list.
+	[[nodiscard]] bool offerToSaveList();
+	void openImageList(const QString& filename);
+	// False if saving failed
+	bool saveImageListTo(const QString& filename);
+	void setCurrentListFile(const QString& filename);
+
+	void saveGeometryToSettings();
 
 	void updateWindowTitle();
 
@@ -163,8 +171,9 @@ private:
 
 	size_t                        _timeToSwitch;
 
-	bool                          _bListSaved;
-	size_t                        _previousListSize; // Is used to determine that the list was edited
+	bool                          _offeringToSaveList = false;
+	// The user chose to lose the current changes when the system asked to shut down. Reset when the list changes again.
+	bool                          _discardConfirmed = false;
 
 	std::map<qulonglong /*id*/, QtImageListItem* /*item*/> _imageListWidgetItems;
 };

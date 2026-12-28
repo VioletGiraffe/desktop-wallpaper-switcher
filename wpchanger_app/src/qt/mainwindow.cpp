@@ -26,6 +26,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QHeaderView>
 #include <QDesktopServices>
 #include <QMenu>
+#include <QScopedValueRollback>
+#include <QSessionManager>
 #include <QStandardPaths>
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
@@ -37,9 +39,7 @@ MainWindow::MainWindow(QWidget *parent) :
 	ui(new Ui::MainWindow),
 	_trayIcon(QApplication::style()->standardIcon(QStyle::SP_MediaStop), this),
 	_wpChanger(WallpaperChanger::instance()),
-	_timeToSwitch(0),
-	_bListSaved(true),
-	_previousListSize(0)
+	_timeToSwitch(0)
 {
 	ui->setupUi(this);
 
@@ -72,7 +72,19 @@ MainWindow::MainWindow(QWidget *parent) :
 	connect(ui->actionFind_duplicate_files_on_disk, SIGNAL(triggered()), SLOT(findDuplicateFiles()));
 	connect(ui->actionFind_duplicate_list_entries, SIGNAL(triggered()), SLOT(selectDuplicateEntries()));
 	connect(ui->actionRemove_Non_Existent_Entries, SIGNAL(triggered()), SLOT(removeNonExistingEntries()));
-	connect(ui->actionExit, SIGNAL(triggered()), qApp, SLOT(quit()));
+	// Not QApplication::quit(): it sends no close event to a window hidden in the tray
+	connect(ui->actionExit, SIGNAL(triggered()), SLOT(close()));
+	// The system is shutting down or logging off. A close event only follows if the window is visible.
+	connect(qApp, &QGuiApplication::commitDataRequest, this, [this](QSessionManager& sessionManager) {
+		saveGeometryToSettings();
+		if (!_wpChanger.isListModified() || !sessionManager.allowsInteraction())
+			return;
+
+		if (offerToSaveList())
+			_discardConfirmed = _wpChanger.isListModified();
+		else
+			sessionManager.cancel();
+	});
 	connect(ui->action_About, SIGNAL(triggered()), SLOT(onActionAboutTriggered()));
 
 	connect(ui->actionPrevious_Wallpaper, SIGNAL(triggered()), SLOT(previousWallpaper()));
@@ -115,8 +127,6 @@ MainWindow::MainWindow(QWidget *parent) :
 	if (_wpChanger.currentWallpaper() != invalid_index)
 		_wpChanger.setWallpaper(_wpChanger.currentWallpaper());
 
-	_previousListSize = _wpChanger.numImages();
-
 	connect(this, SIGNAL(signalUpdateProgress(int,bool,QString)), SLOT(updateProgress(int,bool,QString)), Qt::QueuedConnection);
 
 	_progressBar.setVisible(false);
@@ -140,15 +150,8 @@ void MainWindow::updateImageList(bool totalUpdate)
 	disconnect(ui->_imageList, SIGNAL(currentItemChanged(QTreeWidgetItem*,QTreeWidgetItem*)), this, SLOT(onImgSelected(QTreeWidgetItem*,QTreeWidgetItem*)));
 	CTimeElapsed stopWatch(true);
 
-	if (_wpChanger.numImages() > 0 && _previousListSize != 0)
-	{
-		if (_bListSaved && _previousListSize != _wpChanger.numImages())
-		{
-			_bListSaved = false;
-			updateWindowTitle();
-		}
-		_previousListSize = _wpChanger.numImages();
-	}
+	_discardConfirmed = false;
+	updateWindowTitle();
 
 	if (totalUpdate)
 	{
@@ -238,10 +241,26 @@ void MainWindow::addImagesFromDirecoryRecursively(const QString& path)
 	}
 }
 
-void MainWindow::promptToSaveList()
+bool MainWindow::offerToSaveList()
 {
-	if (QMessageBox::question(this, "Save changes?", "The image list was modified, do you want to save changes?", QMessageBox::Save | QMessageBox::No) == QMessageBox::Save)
-		saveImageList();
+	if (!_wpChanger.isListModified() || _discardConfirmed)
+		return true;
+
+	// The tray menu and the system's shutdown can get here again while the question is open
+	if (_offeringToSaveList)
+		return false;
+	const QScopedValueRollback offering(_offeringToSaveList, true);
+
+	switch (QMessageBox::question(this, "Save changes?", "The image list was modified, do you want to save changes?",
+		QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save))
+	{
+	case QMessageBox::Save:
+		return saveImageList();
+	case QMessageBox::Discard:
+		return true;
+	default:
+		return false;
+	}
 }
 
 //Deletes all the items of the tree, freeing the memory
@@ -286,19 +305,22 @@ bool MainWindow::event(QEvent * event)
 	return QWidget::event(event);
 }
 
+void MainWindow::saveGeometryToSettings()
+{
+	CSettings s;
+	s.setValue(SETTINGS_WINDOW_GEOMETRY, saveGeometry());
+	s.setValue(SETTINGS_WINDOW_STATE, saveState());
+	s.setValue(SETTINGS_LIST_GEOMETRY, ui->_imageList->header()->saveGeometry());
+	s.setValue(SETTINGS_LIST_STATE, ui->_imageList->header()->saveState());
+}
+
 void MainWindow::closeEvent(QCloseEvent *e)
 {
-	if (e->type() == QCloseEvent::Close)
-	{
-		CSettings s;
-		s.setValue(SETTINGS_WINDOW_GEOMETRY, saveGeometry());
-		s.setValue(SETTINGS_WINDOW_STATE, saveState());
-		s.setValue(SETTINGS_LIST_GEOMETRY, ui->_imageList->header()->saveGeometry());
-		s.setValue(SETTINGS_LIST_STATE, ui->_imageList->header()->saveState());
-
-		if (!_bListSaved)
-			promptToSaveList();
-	}
+	saveGeometryToSettings();
+	if (offerToSaveList())
+		QApplication::quit();
+	else
+		e->ignore();
 }
 
 // Launch the search UI
@@ -470,33 +492,25 @@ void MainWindow::onImgSelected(QTreeWidgetItem* current, QTreeWidgetItem* /*prev
 void MainWindow::dropEvent(QDropEvent * de)
 {
 	CTimeElapsed stopWatch(true);
-	const QMimeData * mimeData = de->mimeData();
+	const QList<QUrl> urls = de->mimeData()->urls();
+
+	if (urls.size() == 1 && urls.front().toLocalFile().endsWith(".wil", Qt::CaseInsensitive))
+	{
+		// Queued: a message box shown from here would block the application the file is dragged from
+		QMetaObject::invokeMethod(this, [this, filename = urls.front().toLocalFile()] { openImageList(filename); }, Qt::QueuedConnection);
+		return;
+	}
+
 	_wpChanger.enableListUpdateCallbacks(false);
 
 	//For every dropped file
-	for (int urlIndex = 0; urlIndex < mimeData->urls().size(); ++urlIndex)
-	{
-		const QString filename = mimeData->urls().at(urlIndex).toLocalFile();
-		// Checking for WP list
-		if (mimeData->urls().size() == 1 && filename.endsWith(".wil"))
-		{
-			if (_wpChanger.loadList(filename))
-			{
-				_currentListFileName = filename;
-				CSettings().setValue(SETTINGS_IMAGE_LIST_FILE, _currentListFileName);
-				updateWindowTitle();
-			}
-
-			break;
-		}
-		else
-			addImagesFromDirecoryRecursively(filename);
-	}
+	for (const QUrl& url : urls)
+		addImagesFromDirecoryRecursively(url.toLocalFile());
 
 	_wpChanger.enableListUpdateCallbacks(true);
 	updateImageList(false);
 
-	qDebug() << "Dropping " << mimeData->urls().size() << "Items took " << stopWatch.elapsed() / 1000.0f <<"secs";
+	qDebug() << "Dropping " << urls.size() << "Items took " << stopWatch.elapsed() / 1000.0f <<"secs";
 }
 
 void MainWindow::dragEnterEvent(QDragEnterEvent *event)
@@ -522,17 +536,15 @@ void MainWindow::displayModeChanged (int mode)
 {
 	assert_r(mode >= 0 && mode <= SYSTEM_DEFAULT);
 
-	_bListSaved = false;
 	QList<QTreeWidgetItem*> selected = ui->_imageList->selectedItems();
 	const qsizetype numSelected = selected.size();
 	for (int i = 0; i < numSelected; ++i)
 	{
 		const size_t itemIdx = (size_t)_wpChanger.indexByID(selected[i]->data(0, IdRole).toULongLong());
-		_wpChanger.image(itemIdx).setStretchMode(WPOPTIONS(mode));
+		_wpChanger.setStretchMode(itemIdx, WPOPTIONS(mode));
 	}
 
 	updateImageList(true);
-	updateWindowTitle();
 }
 
 // Image browser requested
@@ -590,66 +602,62 @@ void MainWindow::displayImageInfo (size_t imageIndex)
 	ui->_wpModeComboBox->setEnabled(true);
 }
 
-void MainWindow::saveImageListAs()
+bool MainWindow::saveImageListAs()
 {
-	_currentListFileName = QFileDialog::getSaveFileName(this, "Choose the file you want to save the image list to", QString(), "WallpaperChanger image list file (*.wil)");
-	if (_currentListFileName.isEmpty())
-		return;
+	QString filename = QFileDialog::getSaveFileName(this, "Choose the file you want to save the image list to", QString(), "WallpaperChanger image list file (*.wil)");
+	if (filename.isEmpty())
+		return false;
 
-	if (!_currentListFileName.contains(".wil"))
-		_currentListFileName.append(".wil");
+	if (!filename.endsWith(".wil", Qt::CaseInsensitive))
+		filename.append(".wil");
 
-	if (!_wpChanger.saveList(_currentListFileName))
-	{
-		QMessageBox::information(this, "Error saving image list", "Error occurred while trying to save image list. Try saving to another file or folder.");
-	}
-	else
-	{
-		_bListSaved = true;
-		CSettings().setValue(SETTINGS_IMAGE_LIST_FILE, _currentListFileName);
-		updateWindowTitle();
-	}
+	return saveImageListTo(filename);
 }
 
-void MainWindow::saveImageList()
+bool MainWindow::saveImageList()
 {
-	if (_currentListFileName.isEmpty())
+	return _currentListFileName.isEmpty() ? saveImageListAs() : saveImageListTo(_currentListFileName);
+}
+
+bool MainWindow::saveImageListTo(const QString& filename)
+{
+	if (!_wpChanger.saveList(filename))
 	{
-		saveImageListAs();
+		QMessageBox::information(this, "Error saving image list", "Error occurred while trying to save image list. Try saving to another file or folder.");
+		return false;
 	}
-	else if (!_wpChanger.saveList(_currentListFileName))
-	{
-		QMessageBox::information(this, "Error saving image list!", "Error occurred while trying to save image list. Try saving to another file or folder.");
-	}
-	else
-	{
-		_bListSaved = true;
-		updateWindowTitle();
-	}
+
+	setCurrentListFile(filename);
+	return true;
 }
 
 void MainWindow::loadImageList()
 {
-	if (!_bListSaved)
-		promptToSaveList();
-
 	const QString filename = QFileDialog::getOpenFileName(this, "Choose the file to load image list from", QString(), "WallpaperChanger image list file (*.wil)");
 	if (!filename.isEmpty())
+		openImageList(filename);
+}
+
+void MainWindow::openImageList(const QString& filename)
+{
+	if (!offerToSaveList())
+		return;
+
+	setStatusBarMessage("");
+	if (!_wpChanger.loadList(filename))
 	{
-		setStatusBarMessage("");
-		if (!_wpChanger.loadList(filename))
-		{
-			QMessageBox::information(this, "Error loading image list", "Error occurred while trying to load image list. The file is either inaccessible or corrupt.");
-		}
-		else
-		{
-			_currentListFileName = filename;
-			_bListSaved = true;
-			_previousListSize = _wpChanger.numImages();
-			CSettings().setValue(SETTINGS_IMAGE_LIST_FILE, _currentListFileName);
-			updateWindowTitle();
-		}
+		QMessageBox::information(this, "Error loading image list", "Error occurred while trying to load image list. The file is either inaccessible or corrupt.");
+		return;
 	}
+
+	setCurrentListFile(filename);
+}
+
+void MainWindow::setCurrentListFile(const QString& filename)
+{
+	_currentListFileName = filename;
+	CSettings().setValue(SETTINGS_IMAGE_LIST_FILE, _currentListFileName);
+	updateWindowTitle();
 }
 
 // Switching
@@ -745,8 +753,6 @@ void MainWindow::removeSelectedImages()
 	}
 
 	_wpChanger.removeImages(idsToRemove);
-	_bListSaved = false;
-	updateWindowTitle();
 }
 
 //Move the files of the selected images to Trash (and remove the images from the list if successful)
@@ -764,19 +770,15 @@ void MainWindow::moveSelectedImagesToTrash()
 	}
 
 	moveImagesToTrashInteractive(idsToRemove, this);
-	_bListSaved = false;
-	updateWindowTitle();
 }
 
 void MainWindow::updateWindowTitle()
 {
 	QString title = "Wallpaper Changer";
+	if (_wpChanger.isListModified())
+		title.prepend("* ");
 	if (!_currentListFileName.isEmpty())
-	{
-		if (!_bListSaved)
-			title.prepend("* ");
 		title = title % " - " % QFileInfo(_currentListFileName).fileName();
-	}
 
 	setWindowTitle(title);
 }

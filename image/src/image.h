@@ -46,7 +46,7 @@ public:
 
 	//
 	WPOPTIONS stretchMode () const;
-	void setStretchMode (WPOPTIONS mode) const;
+	void setStretchMode (WPOPTIONS mode);
 
 	qulonglong id() const;
 
@@ -65,7 +65,7 @@ private:
 	bool _isValid;
 
 	//Properties of the image
-	mutable ImgParams _params;
+	ImgParams _params;
 
 };
 

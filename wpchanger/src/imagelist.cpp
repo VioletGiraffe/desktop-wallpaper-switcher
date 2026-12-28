@@ -1,13 +1,14 @@
 #include "imagelist.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QByteArray>
 #include <QDebug>
 #include <QFile>
+#include <QSaveFile>
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
-#include <filesystem>
-#include <fstream>
+#include <utility>
 
 ImageList::ImageList()
 {
@@ -21,6 +22,7 @@ size_t ImageList::size() const
 void ImageList::addImage(const Image &image)
 {
 	_list.push_back(image);
+	_modified = true;
 	invokeCallback(&ImageListWatcher::listChanged, size() - 1);
 }
 
@@ -33,15 +35,13 @@ void ImageList::removeImages(const std::vector<size_t> &indexes)
 		if (std::find(indexes.begin(), indexes.end(), i) == indexes.end())
 			newList.push_back(_list[i]);
 	}
+	if (newList.size() == _list.size())
+		return;
+
 	_list = newList;
+	_modified = true;
 
 	invokeCallback(&ImageListWatcher::listChanged, invalid_index);
-}
-
-void ImageList::clear()
-{
-	invokeCallback(&ImageListWatcher::listCleared);
-	_list.clear();
 }
 
 bool ImageList::empty() const
@@ -49,20 +49,29 @@ bool ImageList::empty() const
 	return _list.empty();
 }
 
-Image &ImageList::operator [](size_t index)
-{
-	return _list[index];
-}
-
 const Image &ImageList::operator [](size_t index) const
 {
 	return _list[index];
 }
 
-bool ImageList::saveList( const QString& filename ) const
+void ImageList::setStretchMode(size_t index, WPOPTIONS mode)
 {
-	std::ofstream file(std::filesystem::path{ filename.toStdU16String() }, std::ios_base::binary);
-	if (!file.is_open())
+	if (_list[index].stretchMode() == mode)
+		return;
+
+	_list[index].setStretchMode(mode);
+	_modified = true;
+}
+
+bool ImageList::isModified() const
+{
+	return _modified;
+}
+
+bool ImageList::saveList( const QString& filename )
+{
+	QSaveFile file(filename);
+	if (!file.open(QIODevice::WriteOnly))
 		return false;
 
 	for (size_t i = 0; i < _list.size(); ++i)
@@ -74,34 +83,51 @@ bool ImageList::saveList( const QString& filename ) const
 		file.write((const char*)&_list[i].params(), sizeof(ImgParams));
 	}
 
+	// Also fails if any of the writes failed; the old file then stays
+	if (!file.commit())
+		return false;
+
+	_modified = false;
 	return true;
 }
 
 bool ImageList::loadList( const QString& filename )
 {
-	std::ifstream file(std::filesystem::path{ filename.toStdU16String() }, std::ios_base::binary);
-	if (!file.is_open())
+	QFile file(filename);
+	if (!file.open(QIODevice::ReadOnly))
 		return false;
 
-	clear();
+	const auto readExactly = [&file](void* data, qint64 size) { return file.read(static_cast<char*>(data), size) == size; };
 
-	char path[3000] = {0};
-	int pathLength = 0;
-	file.read((char*)&pathLength, sizeof (pathLength));
-	if (pathLength >= sizeof(path) / sizeof(char))
-		return false; // Path is too long
-
-	file.read(path, pathLength);
-	while (!file.eof())
+	decltype(_list) newList;
+	bool cutShort = false;
+	while (!file.atEnd())
 	{
-		const QString imageFileName = QString::fromUtf8(path, pathLength);
+		int pathLength = 0;
+		cutShort = !readExactly(&pathLength, sizeof (pathLength));
+		if (cutShort)
+			break;
+
+		static constexpr int MaxPathLength = 3000;
+		if (pathLength < 0 || pathLength > MaxPathLength)
+			return false;
+
+		const QByteArray path = file.read(pathLength);
 		ImgParams params;
-		file.read((char*)&params, sizeof(params));
-		_list.push_back(Image(imageFileName, params));
-		file.read((char*)&pathLength, sizeof (pathLength));
-		file.read(path, pathLength);
+		cutShort = path.size() != pathLength || !readExactly(&params, sizeof(params));
+		if (cutShort)
+			break;
+
+		newList.push_back(Image(QString::fromUtf8(path), params));
 	}
 
+	if (cutShort && newList.empty())
+		return false;
+
+	_modified = cutShort;
+	_list.clear();
+	invokeCallback(&ImageListWatcher::listCleared);
+	_list = std::move(newList);
 	invokeCallback(&ImageListWatcher::listChanged, invalid_index);
 	return true;
 }
@@ -127,15 +153,23 @@ std::vector<qulonglong> ImageList::deleteFilesFromDisk(const std::vector<size_t>
 	for (const size_t index : indexes)
 		images.push_back(_list[index]);
 
-	// _list may change during this loop: moving a file to Trash can process window messages on Windows
+	// The list may be changed or saved, and the app may be closed, during this loop: moving a file to Trash can process window messages on Windows
 	std::vector<qulonglong> deletedIds;
 	for (const Image& image : images)
+	{
 		if (deleteFile(image.imageFilePath(), mode))
+		{
 			deletedIds.push_back(image.id());
+			_modified = true;
+		}
+	}
 
 	const size_t numRemoved = std::erase_if(_list, [&deletedIds](const Image& image) { return std::ranges::contains(deletedIds, image.id()); });
 	if (numRemoved > 0)
+	{
+		_modified = true;
 		invokeCallback(&ImageListWatcher::listChanged, invalid_index);
+	}
 
 	std::vector<qulonglong> failedIds;
 	for (const Image& image : _list)

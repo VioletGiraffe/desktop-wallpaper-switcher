@@ -114,7 +114,7 @@ WPOPTIONS Image::stretchMode () const
 	return _params._wpDisplayMode;
 }
 
-void Image::setStretchMode( WPOPTIONS mode ) const
+void Image::setStretchMode( WPOPTIONS mode )
 {
 	_params._wpDisplayMode = mode;
 }

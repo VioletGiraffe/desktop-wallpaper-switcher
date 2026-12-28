@@ -180,7 +180,17 @@ bool WallpaperChanger::imageExists(size_t index) const
 	return index < numImages() && QFileInfo(_imageList[index].imageFilePath()).exists();
 }
 
-bool WallpaperChanger::saveList(const QString &filename) const
+void WallpaperChanger::setStretchMode(size_t idx, WPOPTIONS mode)
+{
+	_imageList.setStretchMode(idx, mode);
+}
+
+bool WallpaperChanger::isListModified() const
+{
+	return _imageList.isModified();
+}
+
+bool WallpaperChanger::saveList(const QString &filename)
 {
 	return _imageList.saveList(filename);
 }
