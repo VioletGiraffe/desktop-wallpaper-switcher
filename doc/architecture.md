@@ -52,4 +52,6 @@ because Windows neither moves nor deletes an open file. New code that opens imag
 - **Image lists (`.wil`):** one record per image, without a header: the path's length in bytes (32-bit), the path in UTF-8, and `ImgParams`
   as it is in memory. Existing files therefore fix the layout of `ImgParams` and the values of `WPOPTIONS`: only add new values.
   `IMGFORMAT` is no longer used.
-- **`Wallpaper.bmp`**, in the app's local data folder: a copy of the current wallpaper, if Windows may be unable to read its format.
+- **`Wallpaper.jpg`**, in the app's local data folder: a copy of the current wallpaper, if Windows may be unable to read its format
+  (`fileReadableByWindows()`). Windows does not report this: without the optional WebP Image Extensions, setting a WebP file returns
+  success and leaves the desktop without a picture.
