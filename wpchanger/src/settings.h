@@ -21,7 +21,7 @@
 #define SETTINGS_WINDOW_STATE      "WindowState"
 #define SETTINGS_LIST_GEOMETRY     "ListGeometry"
 #define SETTINGS_LIST_STATE        "ListState"
-#define SETTINGS_CURRENT_WALLPAPER "CurrentWallpaperIndex"
+#define SETTINGS_CURRENT_WALLPAPER "CurrentWallpaper" // Image file path
 #define SETTINGS_TIME_TO_SWITCH    "TimeToSwitch"
 
 #endif // SETTINGS_H

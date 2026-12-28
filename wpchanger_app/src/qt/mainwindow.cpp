@@ -112,9 +112,9 @@ MainWindow::MainWindow(QWidget *parent) :
 	else
 		_statusBarMsgLabel.setText("Start by dragging and dropping images");
 
-	const size_t wpIndex = (size_t)CSettings().value(SETTINGS_CURRENT_WALLPAPER, std::numeric_limits<uint>().max()).toUInt();
-	if (wpIndex < std::numeric_limits<uint>().max())
-		_wpChanger.setCurrentWpIndex(wpIndex);
+	const size_t wpIndex = _wpChanger.indexByPath(CSettings().value(SETTINGS_CURRENT_WALLPAPER).toString());
+	if (wpIndex != invalid_index)
+		_wpChanger.setWallpaper(wpIndex);
 
 	_previousListSize = _wpChanger.numImages();
 
@@ -795,7 +795,7 @@ void MainWindow::listCleared()
 
 void MainWindow::wallpaperChanged(size_t index)
 {
-	CSettings().setValue(SETTINGS_CURRENT_WALLPAPER, (uint)index);
+	CSettings().setValue(SETTINGS_CURRENT_WALLPAPER, _wpChanger.image(index).imageFilePath());
 	_trayIcon.setToolTip(_wpChanger.image(index).imageFileName());
 	for (int i = 0; i < ui->_imageList->topLevelItemCount(); ++i)
 	{

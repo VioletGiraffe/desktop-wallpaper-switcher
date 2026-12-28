@@ -12,8 +12,9 @@ DISABLE_COMPILER_WARNINGS
 #include <QStringList>
 RESTORE_COMPILER_WARNINGS
 
-#include <algorithm>
 #include <time.h>
+#include <utility>
+#include <vector>
 
 #ifdef _WIN32
 #include <Windows.h>
@@ -69,12 +70,13 @@ qulonglong WallpaperChanger::idByIndex(size_t index) const
 
 }
 
-void WallpaperChanger::setCurrentWpIndex(size_t index)
+size_t WallpaperChanger::indexByPath(const QString& path) const
 {
-	if (index < numImages())
-		setWallpaper(index);
-	else
-		_currentWPId = invalid_id;
+	for (size_t index = 0; index < _imageList.size(); ++index)
+		if (_imageList[index].imageFilePath() == path)
+			return index;
+
+	return invalid_index;
 }
 
 bool WallpaperChanger::addImage(const QString &filename, ImgParams params /* = ImgParams() */)
@@ -104,6 +106,9 @@ const Image& WallpaperChanger::image( size_t idx ) const
 
 bool WallpaperChanger::setWallpaper( size_t idx, bool addToHistory /*= true*/ )
 {
+	// Even if this fails, so that switching in order does not get stuck on an image that cannot be set
+	_nextIndexInOrder = idx + 1;
+
 	const bool succ = setWallpaperImpl(idx);
 
 	if (succ)
@@ -150,7 +155,6 @@ void WallpaperChanger::removeImages(const std::vector<qulonglong> &batchIDs)
 	}
 
 	_imageList.removeImages(batchIndexes);
-	adjustHistoryForObsoleteImages();
 }
 
 // Remove non-existent entries from list
@@ -225,15 +229,24 @@ void WallpaperChanger::enableListUpdateCallbacks(bool enable /* = true*/)
 // Signal that image list has changed
 void WallpaperChanger::listChanged(size_t addedIndex)
 {
-	_currentWPId = invalid_id;
-	adjustHistoryForObsoleteImages();
 	if (addedIndex != invalid_index)
 		_indexById[_imageList[addedIndex].id()] = addedIndex;
 	else
 	{
-		_indexById.clear();
+		decltype(_indexById) newIndexById;
+		// Switching in order continues with the same image, or with the first one left after it: the images left keep their order
+		size_t newNextIndexInOrder = 0;
 		for (size_t index = 0; index < _imageList.size(); ++index)
-			_indexById[_imageList[index].id()] = index;
+		{
+			const qulonglong id = _imageList[index].id();
+			newIndexById[id] = index;
+			if (containsImage(id) && indexByID(id) < _nextIndexInOrder)
+				++newNextIndexInOrder;
+		}
+		_indexById = std::move(newIndexById);
+		_nextIndexInOrder = newNextIndexInOrder;
+
+		removeObsoleteImagesFromHistory();
 	}
 
 	if (_bUpdatesEnabled)
@@ -245,6 +258,8 @@ void WallpaperChanger::listCleared()
 {
 	_indexById.clear();
 	_currentWPId = invalid_id;
+	_nextIndexInOrder = 0;
+	_previousWallPapers.clear();
 
 	if (_bUpdatesEnabled)
 		invokeCallback(&WallpaperWatcher::listCleared);
@@ -295,22 +310,23 @@ bool WallpaperChanger::setWallpaperImpl(size_t idx)
 #endif
 }
 
-// Check if any of the images from a list provided are in history, adjust history if so (to prevent invalid history record)
-void WallpaperChanger::adjustHistoryForObsoleteImages()
+void WallpaperChanger::removeObsoleteImagesFromHistory()
 {
 	std::vector<qulonglong> newHistory;
+	size_t newCurrentIndex = 0;
 	for (size_t i = 0; i < _previousWallPapers.size(); ++i)
 	{
-		// If image is no longer present - delete it from history
-		for (size_t imageIndex = 0; imageIndex < _imageList.size(); ++imageIndex)
-			if (_imageList[imageIndex].id() == _previousWallPapers[i])
-			{
-				newHistory.push_back(_previousWallPapers[i]);
-				break;
-			}
+		if (!containsImage(_previousWallPapers[i]))
+			continue;
+
+		if (i <= _previousWallPapers.currentIndex())
+			newCurrentIndex = newHistory.size();
+		newHistory.push_back(_previousWallPapers[i]);
 	}
 
 	_previousWallPapers.assign(newHistory);
+	if (!newHistory.empty())
+		_previousWallPapers.setCurrentIndex(newCurrentIndex);
 }
 
 QString WallpaperChanger::normalizeFileName( QString filename )
@@ -364,30 +380,21 @@ bool WallpaperChanger::nextWallpaper()
 		const bool randomize = CSettings().value(SETTINGS_RANDOMIZE, SETTINGS_DEFAULT_RANDOMIZE).toBool();
 		size_t newWpIndex = invalid_index;
 		if (randomize)
-		{
 			newWpIndex = (((size_t)rand() << 16) | rand()) % _imageList.size();
-		}
 		else
-		{
-			size_t currentWpIndex = indexByID(_currentWPId);
-			newWpIndex = currentWpIndex < _imageList.size() - 1 ? currentWpIndex + 1 : 0;
-		}
+			newWpIndex = _nextIndexInOrder < _imageList.size() ? _nextIndexInOrder : 0;
 		_previousWallPapers.addLatest(_imageList[newWpIndex].id());
 		return setWallpaper(newWpIndex, false);
 	}
 	else
 	{
 		// Navigating through previously set wallpapers
-		_currentWPId = _previousWallPapers.navigateForward();
-		return setWallpaper(indexByID(_currentWPId), false);
+		return setWallpaper(indexByID(_previousWallPapers.navigateForward()), false);
 	}
 }
 
 void WallpaperChanger::previousWallpaper()
 {
 	if (!_previousWallPapers.empty() && !_previousWallPapers.isAtBeginning())
-	{
-		_currentWPId = _previousWallPapers.navigateBack();
-		setWallpaper(indexByID(_currentWPId), false);
-	}
+		setWallpaper(indexByID(_previousWallPapers.navigateBack()), false);
 }

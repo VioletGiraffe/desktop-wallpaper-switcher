@@ -38,7 +38,8 @@ public:
 	size_t indexByID(qulonglong id) const;
 	qulonglong idByIndex(size_t index) const;
 
-	void setCurrentWpIndex(size_t index);
+	// Index of the first image with this path, invalid_index if there is none
+	size_t indexByPath(const QString& path) const;
 
 	// Adds the file to image list
 	bool addImage(const QString& filename, ImgParams params = ImgParams());
@@ -98,12 +99,16 @@ private:
 	// Sets the image as a wallpaper
 	bool setWallpaperImpl (size_t idx);
 
-	// Check if any of the images from a list provided are in history, adjust history if so (to prevent invalid history record)
-	void adjustHistoryForObsoleteImages ();
+	// Requires an up to date _indexById. The current history position stays on its image. If that image is gone,
+	// the position moves to the closest earlier one left, or to the first one when there is none.
+	void removeObsoleteImagesFromHistory();
 
 private:
 	ImageList    _imageList;
+	// The image may have been removed from the list since
 	qulonglong   _currentWPId;
+	// The image to set next when not switching randomly. Equals the list size after the last image.
+	size_t       _nextIndexInOrder = 0;
 	// Holds exactly the images in the list
 	std::map<qulonglong /*id*/, size_t /*index*/> _indexById;
 	bool         _bUpdatesEnabled;
