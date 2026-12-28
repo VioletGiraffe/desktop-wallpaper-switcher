@@ -77,6 +77,8 @@ public:
 
 // Switching
 	void startSwitching();
+	// Continues the countdown from where it was when the app last ran. Setting a wallpaper afterwards restarts it.
+	void startSwitchingWithSavedCountdown();
 	void stopSwitching();
 	bool nextWallpaper();
 	void previousWallpaper();
@@ -127,10 +129,14 @@ private:
 	// List of previously active wallpapers for back/forth navigation
 	CHistoryList<qulonglong> _previousWallPapers;
 	QTimer                   _qTimer;
-	// Time since last switch
-	QElapsedTimer            _timeSinceSwitch;
+	QElapsedTimer            _countdownTimer;
+	// The part of the interval that had passed before _countdownTimer was started
+	int                      _secondsAlreadyCounted = 0;
+	int                      _savedSecondsLeft = 0;
 
 private:
+	void startCountdown(int secondsLeft);
+
 	static QString normalizeFileName(QString filename);
 };
 

@@ -115,17 +115,17 @@ MainWindow::MainWindow(QWidget *parent) :
 		if (_wpChanger.loadList(listFileName))
 		{
 			_currentListFileName = listFileName;
-			if (CSettings().value(SETTINGS_START_SWITCHING_ON_STARTUP, SETTINGS_DEFAULT_AUTOSTART).toBool())
-				_wpChanger.startSwitching();
-
 			updateWindowTitle();
+
+			if (_wpChanger.currentWallpaper() != invalid_index)
+				_wpChanger.setWallpaper(_wpChanger.currentWallpaper());
+
+			if (CSettings().value(SETTINGS_START_SWITCHING_ON_STARTUP, SETTINGS_DEFAULT_AUTOSTART).toBool())
+				_wpChanger.startSwitchingWithSavedCountdown();
 		}
 	}
 	else
 		_statusBarMsgLabel.setText("Start by dragging and dropping images");
-
-	if (_wpChanger.currentWallpaper() != invalid_index)
-		_wpChanger.setWallpaper(_wpChanger.currentWallpaper());
 
 	connect(this, SIGNAL(signalUpdateProgress(int,bool,QString)), SLOT(updateProgress(int,bool,QString)), Qt::QueuedConnection);
 

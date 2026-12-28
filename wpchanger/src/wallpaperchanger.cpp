@@ -12,6 +12,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QStringList>
 RESTORE_COMPILER_WARNINGS
 
+#include <algorithm>
+#include <cstdlib>
 #include <time.h>
 #include <utility>
 #include <vector>
@@ -113,8 +115,7 @@ bool WallpaperChanger::setWallpaper( size_t idx, bool addToHistory /*= true*/ )
 
 	if (succ)
 	{
-		// Reset timer
-		_timeSinceSwitch.start();
+		startCountdown(interval());
 
 		_currentWPId = _imageList[idx].id();
 		if (addToHistory)
@@ -197,9 +198,6 @@ bool WallpaperChanger::saveList(const QString &filename)
 
 bool WallpaperChanger::loadList(const QString &filename)
 {
-	if (_qTimer.isActive())
-		startSwitching();
-
 	// Read before loading, which overwrites them
 	const QString currentPath = CSettings().value(SETTINGS_CURRENT_WALLPAPER).toString();
 	const QString nextPath = CSettings().value(SETTINGS_NEXT_WALLPAPER).toString();
@@ -244,8 +242,14 @@ int WallpaperChanger::interval()
 
 int WallpaperChanger::timeLeft() const
 {
-	const qint64 t = interval() - _timeSinceSwitch.elapsed() / 1000;
+	const qint64 t = interval() - _secondsAlreadyCounted - _countdownTimer.elapsed() / 1000;
 	return t >= 0 ? static_cast<int>(t) : 0;
+}
+
+void WallpaperChanger::startCountdown(int secondsLeft)
+{
+	_secondsAlreadyCounted = interval() - secondsLeft;
+	_countdownTimer.start();
 }
 
 // Index of the currently set wallpaper (size_t_max if none from the list is set)
@@ -313,9 +317,17 @@ void WallpaperChanger::onTimeout()
 	const int t = timeLeft();
 	if (t == 0)
 	{
-		_timeSinceSwitch.start();
+		startCountdown(interval());
 		// Limited: when no image can be set, the next attempts wait for the next interval
 		for (size_t attempt = 0; attempt < numImages() && !nextWallpaper(); ++attempt);
+	}
+
+	// Not on every tick: each save writes to the disk or the registry
+	static constexpr int SavePeriodSeconds = 10;
+	if (const int secondsLeft = timeLeft(); std::abs(secondsLeft - _savedSecondsLeft) >= SavePeriodSeconds)
+	{
+		CSettings().setValue(SETTINGS_TIME_TO_SWITCH, secondsLeft);
+		_savedSecondsLeft = secondsLeft;
 	}
 
 	invokeCallback(&WallpaperWatcher::timeToNextSwitch, t);
@@ -403,7 +415,15 @@ bool WallpaperChanger::isSupportedImageFile( const QString& file )
 //Switching
 void WallpaperChanger::startSwitching ()
 {
-	_timeSinceSwitch.start();
+	startCountdown(interval());
+	_qTimer.start();
+}
+
+void WallpaperChanger::startSwitchingWithSavedCountdown()
+{
+	const int savedSecondsLeft = CSettings().value(SETTINGS_TIME_TO_SWITCH, interval()).toInt();
+	// The interval may have been shortened since
+	startCountdown(std::clamp(savedSecondsLeft, 0, interval()));
 	_qTimer.start();
 }
 

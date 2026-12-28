@@ -28,4 +28,6 @@ void SettingsDialog::accept()
 	s.setValue(SETTINGS_INTERVAL, ui->_spSwitchInterval->value());
 	s.setValue(SETTINGS_RANDOMIZE, ui->_cbRandomize->isChecked());
 	s.setValue(SETTINGS_START_SWITCHING_ON_STARTUP, ui->_cbAutostartSwitching->isChecked());
+
+	QDialog::accept();
 }

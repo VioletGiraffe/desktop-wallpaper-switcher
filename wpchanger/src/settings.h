@@ -23,6 +23,6 @@
 #define SETTINGS_LIST_STATE        "ListState"
 #define SETTINGS_CURRENT_WALLPAPER "CurrentWallpaper" // Image file path, empty if none
 #define SETTINGS_NEXT_WALLPAPER    "NextWallpaperInOrder" // Image file path, empty to start over
-#define SETTINGS_TIME_TO_SWITCH    "TimeToSwitch"
+#define SETTINGS_TIME_TO_SWITCH    "TimeToSwitch" // Seconds
 
 #endif // SETTINGS_H
