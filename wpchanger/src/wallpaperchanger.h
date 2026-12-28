@@ -38,9 +38,6 @@ public:
 	size_t indexByID(qulonglong id) const;
 	qulonglong idByIndex(size_t index) const;
 
-	// Index of the first image with this path, invalid_index if there is none
-	size_t indexByPath(const QString& path) const;
-
 	// Adds the file to image list
 	bool addImage(const QString& filename, ImgParams params = ImgParams());
 	// Returns QImage by its index in the list
@@ -62,6 +59,7 @@ public:
 	bool imageExists(size_t index) const;
 
 	bool saveList(const QString& filename) const;
+	// Restores the saved current wallpaper and the place in the switching order, if the list has these images. Does not set the wallpaper.
 	bool loadList(const QString& filename);
 
 
@@ -98,6 +96,13 @@ private:
 
 	// Sets the image as a wallpaper
 	bool setWallpaperImpl (size_t idx);
+
+	// Index of the first image with this path, invalid_index if there is none
+	size_t indexByPath(const QString& path) const;
+
+	// Saves the current wallpaper and the next one in order to the settings.
+	// Must be called after every change to either, except in listCleared(): a list that fails to load must not overwrite the saved ones.
+	void savePosition() const;
 
 	// Requires an up to date _indexById. The current history position stays on its image. If that image is gone,
 	// the position moves to the closest earlier one left, or to the first one when there is none.

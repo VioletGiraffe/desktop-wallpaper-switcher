@@ -123,6 +123,7 @@ bool WallpaperChanger::setWallpaper( size_t idx, bool addToHistory /*= true*/ )
 	else
 		qDebug() << "Failed to set wallpaper " << normalizeFileName(image(idx).imageFilePath());
 
+	savePosition();
 	return succ;
 }
 
@@ -189,7 +190,34 @@ bool WallpaperChanger::loadList(const QString &filename)
 	if (_qTimer.isActive())
 		startSwitching();
 
-	return _imageList.loadList(filename);
+	// Read before loading, which overwrites them
+	const QString currentPath = CSettings().value(SETTINGS_CURRENT_WALLPAPER).toString();
+	const QString nextPath = CSettings().value(SETTINGS_NEXT_WALLPAPER).toString();
+
+	if (!_imageList.loadList(filename))
+		return false;
+
+	if (const size_t currentIndex = indexByPath(currentPath); currentIndex != invalid_index)
+	{
+		_currentWPId = _imageList[currentIndex].id();
+		_nextIndexInOrder = currentIndex + 1;
+		_previousWallPapers.addLatest(_currentWPId);
+		invokeCallback(&WallpaperWatcher::wallpaperChanged, currentIndex);
+	}
+	else if (const size_t nextIndex = indexByPath(nextPath); nextIndex != invalid_index)
+		_nextIndexInOrder = nextIndex;
+
+	savePosition();
+	return true;
+}
+
+void WallpaperChanger::savePosition() const
+{
+	const auto pathOrEmpty = [this](size_t index) { return index < _imageList.size() ? _imageList[index].imageFilePath() : QString(); };
+
+	CSettings s;
+	s.setValue(SETTINGS_CURRENT_WALLPAPER, pathOrEmpty(currentWallpaper()));
+	s.setValue(SETTINGS_NEXT_WALLPAPER, pathOrEmpty(_nextIndexInOrder));
 }
 
 void WallpaperChanger::setInterval(int seconds)
@@ -230,7 +258,11 @@ void WallpaperChanger::enableListUpdateCallbacks(bool enable /* = true*/)
 void WallpaperChanger::listChanged(size_t addedIndex)
 {
 	if (addedIndex != invalid_index)
+	{
 		_indexById[_imageList[addedIndex].id()] = addedIndex;
+		if (addedIndex == _nextIndexInOrder)
+			savePosition();
+	}
 	else
 	{
 		decltype(_indexById) newIndexById;
@@ -247,6 +279,7 @@ void WallpaperChanger::listChanged(size_t addedIndex)
 		_nextIndexInOrder = newNextIndexInOrder;
 
 		removeObsoleteImagesFromHistory();
+		savePosition();
 	}
 
 	if (_bUpdatesEnabled)
