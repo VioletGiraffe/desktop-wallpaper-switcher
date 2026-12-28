@@ -11,7 +11,11 @@ param(
 	[switch]$BuildOnly,
 	[switch]$NoBuild,
 
-	# Arguments for WallpaperSwitcherTests, e.g. a Catch2 test spec
+	# Runs all tests in one process instead of two at the same time.
+	# Not named -Serial: PowerShell would take Catch2's -s for its abbreviation.
+	[switch]$NoSplit,
+
+	# Arguments for WallpaperSwitcherTests, e.g. a Catch2 test spec. The tests then run in one process.
 	[Parameter(ValueFromRemainingArguments)]
 	[string[]]$TestArguments
 )
@@ -24,7 +28,36 @@ if ($BuildOnly) { exit 0 }
 $executable = Join-Path $repositoryRoot "bin\$Configuration\WallpaperSwitcherTests.exe"
 if (-not (Test-Path $executable)) { [Console]::Error.WriteLine("Not built: `"$executable`""); exit 1 }
 
-# --warn NoTests: a test spec that matches nothing would exit with 0 otherwise
-& $executable @TestArguments --warn NoTests
-if ($LASTEXITCODE -ne 0) { exit 1 }
-exit 0
+# --warn NoTests: a test spec or name that matches nothing would exit with 0 otherwise
+if ($NoSplit -or $TestArguments)
+{
+	& $executable @TestArguments --warn NoTests
+	if ($LASTEXITCODE -ne 0) { exit 1 }
+	exit 0
+}
+
+$testNames = @(& $executable --list-test-names-only)
+# Catch2 returns the number of tests it has listed
+if ($LASTEXITCODE -ne $testNames.Count) { [Console]::Error.WriteLine("Listing the tests failed with exit code $LASTEXITCODE."); exit 1 }
+
+# Every other test goes to the second process: neighbouring tests often take similarly long
+$runs = foreach ($half in 0, 1)
+{
+	$files = Join-Path $repositoryRoot "build\$Configuration\tests_half$($half + 1)"
+	$(for ($i = $half; $i -lt $testNames.Count; $i += 2) { $testNames[$i] }) | Set-Content "$files.txt" -Encoding Ascii
+
+	$process = Start-Process $executable "--input-file `"$files.txt`" --warn NoTests" -NoNewWindow -PassThru `
+		-RedirectStandardOutput "$files.out.log" -RedirectStandardError "$files.err.log"
+	$null = $process.Handle # ExitCode stays empty unless the handle is read before the process ends
+	[pscustomobject]@{ Process = $process; Files = $files }
+}
+
+$exitCode = 0
+foreach ($run in $runs)
+{
+	$run.Process.WaitForExit()
+	# The "Filters" line repeats the names of all tests in this half
+	Get-Content "$($run.Files).out.log", "$($run.Files).err.log" | Where-Object { $_ -notlike 'Filters: *' }
+	if ($run.Process.ExitCode -ne 0) { $exitCode = 1 }
+}
+exit $exitCode

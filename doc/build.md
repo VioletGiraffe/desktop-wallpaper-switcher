@@ -13,7 +13,7 @@ up on the next qmake run, which the scripts always do.
 | Script | Does |
 |---|---|
 | `scripts\build.bat` | Builds the app. `-Configuration debug`, `-Rebuild` |
-| `scripts\run_tests.bat` | Builds and runs the tests. `-Configuration debug`, `-BuildOnly`, `-NoBuild`; other arguments go to Catch2 |
+| `scripts\run_tests.bat` | Builds and runs the tests. `-Configuration debug`, `-BuildOnly`, `-NoBuild`, `-NoSplit`; other arguments go to Catch2 |
 | `installer\create_installer.bat` | Builds the app and `installer\WallpaperSwitcher.exe` |
 | `update_repository.bat`, `.sh` | Pulls the repository, then the latest default branch of every submodule |
 
@@ -27,6 +27,8 @@ up on the next qmake run, which the scripts always do.
 - The tests define their own `setDesktopWallpaper()`, so they cannot change the wallpaper. This only links while `desktopwallpaper.cpp`
   defines nothing else that is used elsewhere.
 - Windows and dialogs are offscreen, and settings go to a temporary folder.
+- `run_tests` runs the tests in two processes at the same time, unless it gets `-NoSplit` or Catch2 arguments. Tests must therefore not
+  share anything outside their own temporary folders.
 - Each test case gets a fresh app from `AppFixture`. Its `DialogAnswers` closes every message box and file dialog; a message box that the
   test did not expect fails it.
 - Not covered: the Windows calls that set the wallpaper, `main()`, the tray icon and the installer.

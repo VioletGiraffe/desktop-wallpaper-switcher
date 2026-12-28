@@ -31,7 +31,8 @@ jobs:
 
     - name: Build and run the tests
       shell: cmd
-      run: scripts\run_tests.bat
+      # -NoSplit: some tests rely on short waits, which a second process could make less reliable on a slow runner
+      run: scripts\run_tests.bat -NoSplit
       # A test that hangs would hold the job for hours otherwise
       timeout-minutes: 20
 
