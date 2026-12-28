@@ -140,7 +140,7 @@
                 </sizepolicy>
                </property>
                <property name="text">
-                <string>wallpaper Mode:</string>
+                <string>Wallpaper Mode:</string>
                </property>
               </widget>
              </item>
@@ -424,7 +424,7 @@
   </action>
   <action name="actionReport_a_Bug">
    <property name="text">
-    <string>Report a &amp;bug...</string>
+    <string>Report a &amp;Bug...</string>
    </property>
   </action>
   <action name="action_About">
@@ -448,29 +448,24 @@
     <string>F2</string>
    </property>
   </action>
-  <action name="actionFind_duplicates">
-   <property name="text">
-    <string>Find duplicates</string>
-   </property>
-  </action>
   <action name="actionFind_duplicate_list_entries">
    <property name="text">
-    <string>&amp;Find Duplicate &amp;List Entries</string>
+    <string>&amp;Find Duplicate List Entries</string>
    </property>
   </action>
   <action name="actionFind_duplicate_files_on_disk">
    <property name="text">
-    <string>Find &amp;Duplicate &amp;Files on Disk</string>
+    <string>Find &amp;Duplicate Files on Disk</string>
    </property>
   </action>
   <action name="actionRemove_Current_Image_from_List">
    <property name="text">
-    <string>R&amp;emove Current Wallpaper From List</string>
+    <string>R&amp;emove Current Wallpaper from List</string>
    </property>
   </action>
   <action name="actionDelete_Current_Wallpaper_From_Disk">
    <property name="text">
-    <string>Move &amp;Current Wallpaper To Trash</string>
+    <string>Move &amp;Current Wallpaper to Trash</string>
    </property>
   </action>
   <action name="actionNext_wallpaper">
@@ -508,7 +503,7 @@
   </action>
   <action name="actionSearch_images_by_file_name">
    <property name="text">
-    <string>Search images by file name</string>
+    <string>Search Images by File Name</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+F</string>
@@ -516,7 +511,7 @@
   </action>
   <action name="actionDelete_Current_Wallpaper_And_Switch_To_Next">
    <property name="text">
-    <string>Move Current Wallpaper To Trash And Switch To Next</string>
+    <string>Move Current Wallpaper to Trash and Switch to Next</string>
    </property>
   </action>
  </widget>

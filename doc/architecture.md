@@ -27,7 +27,7 @@ are untested since the move to Qt 6.12.
   They and the tiles exist only while the window is open.
 - `DuplicateFileSearch` - finds different files with the same contents.
 - `moveImagesToTrashInteractive()` - every deletion the user asks for goes through it.
-- `ScopedApplicationLog` (qtutils) - keeps Qt messages and failed assertions in memory, for Help > Report a bug. Nothing is written to disk.
+- `ScopedApplicationLog` (qtutils) - keeps Qt messages and failed assertions in memory, for Help > Report a Bug. Nothing is written to disk.
 
 `WallpaperChanger` reports to the windows and `DuplicateFileSearch` through the `WallpaperWatcher` interface (`CallbackCaller` in cpp-template-utils). A subscriber
 must unsubscribe before it is destroyed.

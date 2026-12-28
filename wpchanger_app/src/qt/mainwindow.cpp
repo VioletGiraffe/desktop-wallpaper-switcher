@@ -591,7 +591,7 @@ void MainWindow::showImageListContextMenu(const QPoint& pos)
 	QMenu menu;
 	QAction * moveToTrash    = menu.addAction("Move to Trash");
 	QAction * view           = menu.addAction("View");
-	QAction * openFolder     = menu.addAction("Open folder for browsing");
+	QAction * openFolder     = menu.addAction("Open Folder for Browsing");
 
 	QAction * selectedItem = menu.exec(globalPos);
 	if (selectedItem == moveToTrash)

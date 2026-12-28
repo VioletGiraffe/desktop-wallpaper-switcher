@@ -6,7 +6,7 @@ For new and changed code. Some older code does not follow them yet. The rules on
 ## C++ and Qt
 
 - **Assertions:** `assert_r` and its variants from `assert/advanced_assert.h` (cpputils), not `<cassert>`. They log and continue, also in
-  release builds. `assert_and_return_r` is an early return as well. The user can see the log with Help > Report a bug.
+  release builds. `assert_and_return_r` is an early return as well. The user can see the log with Help > Report a Bug.
 - **Containers:** `std::vector`, not `QList`, except where a Qt function takes or returns one.
 - **Connections:** `&Class::signal`, not `SIGNAL()` and `SLOT()`: the compiler then checks them.
 - **Qt includes** go between `DISABLE_COMPILER_WARNINGS` and `RESTORE_COMPILER_WARNINGS`.
@@ -16,7 +16,7 @@ For new and changed code. Some older code does not follow them yet. The rules on
 - **Colours** in code come from the widget's palette at the time of painting, never from a constant or a stored value: the theme can change
   while the windows are open. The values are in `theme.cpp`.
 - Known Qt pitfalls: [images](../qtutils/docs/qt-image-quirks.md), [icons](../qtutils/docs/qt-icon-quirks.md),
-  [styling](../qtutils/docs/qt-styling-quirks.md).
+  [styling](../qtutils/docs/qt-styling-quirks.md), [reading files](../qtutils/docs/qt-io-quirks.md).
 
 ## Dialogs and menus
 

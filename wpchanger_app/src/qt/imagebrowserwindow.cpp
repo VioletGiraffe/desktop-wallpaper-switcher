@@ -298,7 +298,7 @@ void ImageBrowserWindow::showContextMenu(const QPoint &pos)
 	const QPoint globalPos = ui->_thumbnailBrowser->viewport()->mapToGlobal(pos);
 
 	QMenu menu;
-	QAction * setAsWallpaper = menu.addAction("Set as wallpaper");
+	QAction * setAsWallpaper = menu.addAction("Set as Wallpaper");
 	menu.addSeparator();
 	QAction * moveToTrash = menu.addAction("Move to Trash");
 
