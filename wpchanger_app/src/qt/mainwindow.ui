@@ -480,7 +480,7 @@
      <normaloff>:/icons/resources/delete.png</normaloff>:/icons/resources/delete.png</iconset>
    </property>
    <property name="text">
-    <string>Delete &amp;Current Wallpaper From Disk</string>
+    <string>Move &amp;Current Wallpaper To Trash</string>
    </property>
   </action>
   <action name="actionNext_wallpaper">
@@ -543,7 +543,7 @@
      <normaloff>:/icons/resources/trash.png</normaloff>:/icons/resources/trash.png</iconset>
    </property>
    <property name="text">
-    <string>Delete Current Wallpaper And Switch To Next</string>
+    <string>Move Current Wallpaper To Trash And Switch To Next</string>
    </property>
   </action>
  </widget>

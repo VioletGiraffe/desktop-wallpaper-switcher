@@ -1,11 +1,13 @@
 #include "mainwindow.h"
-#include "aboutdialog/caboutdialog.h"
+#include "appdialogs/caboutdialog.h"
 
+#include "imagedeletion.h"
 #include "imagelist/qtimagelistitem.h"
 #include "settingsdialog.h"
 #include "settings.h"
 #include "settings/csettings.h"
-#include "system/ctimeelapsed.h"
+#include "assert/advanced_assert.h"
+#include "timing/ctimeelapsed.h"
 
 DISABLE_COMPILER_WARNINGS
 #include "ui_mainwindow.h"
@@ -23,15 +25,12 @@ DISABLE_COMPILER_WARNINGS
 #include <QStringBuilder>
 #include <QHeaderView>
 #include <QDesktopServices>
+#include <QMenu>
 #include <QStandardPaths>
+#include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
 #include <thread>
-
-#ifdef WIN32
-#include <windows.h>
-#pragma comment(lib, "user32.lib")
-#endif
 
 MainWindow::MainWindow(QWidget *parent) :
 	QMainWindow(parent),
@@ -174,8 +173,8 @@ void MainWindow::updateImageList(bool totalUpdate)
 			{
 				for (int coulmn = 0; coulmn < ui->_imageList->columnCount(); ++coulmn)
 				{
-					item->setBackgroundColor(coulmn, QColor(Qt::red));
-					item->setTextColor(coulmn, QColor(Qt::white));
+					item->setBackground(coulmn, QColor(Qt::red));
+					item->setForeground(coulmn, QColor(Qt::white));
 				}
 			}
 
@@ -379,7 +378,7 @@ void MainWindow::findDuplicateFiles()
 			if (_wpChanger.imageExists(i))
 			{
 				imageHashes.emplace_back(ImageContentsHash(_wpChanger.image(i).contentsHash(), _wpChanger.image(i).id()));
-				emit signalUpdateProgress(100 * i / _wpChanger.numImages(), true, QString("Scanning files (%1/%2)...").arg(i).arg(_wpChanger.numImages()));
+				emit signalUpdateProgress(static_cast<int>(100 * i / _wpChanger.numImages()), true, QString("Scanning files (%1/%2)...").arg(i).arg(_wpChanger.numImages()));
 			}
 
 			std::sort(imageHashes.begin(), imageHashes.end());
@@ -409,11 +408,11 @@ void MainWindow::removeCurrentWp()
 	}
 }
 
-// Deletes current wallpaper from disk
+// Moves the file of the current wallpaper to Trash
 void MainWindow::deleteCurrentWp()
 {
 	if (_wpChanger.currentWallpaper() != invalid_index)
-		_wpChanger.deleteImagesFromDisk(std::vector<qulonglong>(1, _wpChanger.idByIndex(_wpChanger.currentWallpaper())));
+		moveImagesToTrashInteractive(std::vector<qulonglong>(1, _wpChanger.idByIndex(_wpChanger.currentWallpaper())), this);
 }
 
 void MainWindow::deleteCurrentAndSwitchToNext()
@@ -478,14 +477,13 @@ void MainWindow::dropEvent(QDropEvent * de)
 	//For every dropped file
 	for (int urlIndex = 0; urlIndex < mimeData->urls().size(); ++urlIndex)
 	{
-		//Remove the heading '/
-		const QString filename = mimeData->urls().at(urlIndex).path().remove(0, 1);
+		const QString filename = mimeData->urls().at(urlIndex).toLocalFile();
 		// Checking for WP list
-		if (mimeData->urls().size() == 1 && mimeData->urls().at(0).path().remove(0, 1).endsWith(".wil"))
+		if (mimeData->urls().size() == 1 && filename.endsWith(".wil"))
 		{
-			if (_wpChanger.loadList(mimeData->urls().at(0).path()))
+			if (_wpChanger.loadList(filename))
 			{
-				_currentListFileName = mimeData->urls().at(0).path();
+				_currentListFileName = filename;
 				CSettings().setValue(SETTINGS_IMAGE_LIST_FILE, _currentListFileName);
 				updateWindowTitle();
 			}
@@ -527,7 +525,7 @@ void MainWindow::displayModeChanged (int mode)
 
 	_bListSaved = false;
 	QList<QTreeWidgetItem*> selected = ui->_imageList->selectedItems();
-	const int numSelected = selected.size();
+	const qsizetype numSelected = selected.size();
 	for (int i = 0; i < numSelected; ++i)
 	{
 		const size_t itemIdx = (size_t)_wpChanger.indexByID(selected[i]->data(0, IdRole).toULongLong());
@@ -552,15 +550,15 @@ void MainWindow::showImageListContextMenu(const QPoint& pos)
 	const QPoint globalPos = ui->_imageList->viewport()->mapToGlobal(pos);
 
 	QMenu menu;
-	QAction * deleteFromDisk = menu.addAction("Delete from disk");
+	QAction * moveToTrash    = menu.addAction("Move to Trash");
 	QAction * view           = menu.addAction("View");
 	QAction * openFolder     = menu.addAction("Open folder for browsing");
 
 	QAction * selectedItem = menu.exec(globalPos);
-	if (selectedItem == deleteFromDisk)
+	if (selectedItem == moveToTrash)
 	{
-		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to irreversibly delete the selected image(s) from disk?", QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
-			deleteSelectedImagesFromDisk();
+		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to move the selected image(s) to Trash?", QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
+			moveSelectedImagesToTrash();
 	}
 	else if (selectedItem == view)
 	{
@@ -736,7 +734,7 @@ void MainWindow::selectImage(qulonglong id)
 void MainWindow::removeSelectedImages()
 {
 	QList<QTreeWidgetItem*> selected(ui->_imageList->selectedItems());
-	const int numSelected = selected.size();
+	const qsizetype numSelected = selected.size();
 	if (numSelected <= 0)
 		return;
 
@@ -752,11 +750,11 @@ void MainWindow::removeSelectedImages()
 	updateWindowTitle();
 }
 
-//Delete selected images from disk (and from the list if successful)
-void MainWindow::deleteSelectedImagesFromDisk()
+//Move the files of the selected images to Trash (and remove the images from the list if successful)
+void MainWindow::moveSelectedImagesToTrash()
 {
 	QList<QTreeWidgetItem*> selected = ui->_imageList->selectedItems();
-	const int numSelected = selected.size();
+	const qsizetype numSelected = selected.size();
 	if (numSelected <= 0)
 		return;
 
@@ -766,7 +764,7 @@ void MainWindow::deleteSelectedImagesFromDisk()
 		idsToRemove.push_back(selected[i]->data(0, IdRole).toULongLong());
 	}
 
-	_wpChanger.deleteImagesFromDisk(idsToRemove);
+	moveImagesToTrashInteractive(idsToRemove, this);
 	_bListSaved = false;
 	updateWindowTitle();
 }
@@ -825,8 +823,4 @@ void MainWindow::timeToNextSwitch(size_t seconds)
 	seconds -= min * 60;
 	const int hr = int (seconds / 3600);
 	_statusBarTimeToSwitchLabel.setText(QString("%1:%2:%3").arg(hr, 2, 10, QChar('0') ).arg(min, 2, 10, QChar('0')).arg(sec, 2, 10, QChar('0')));
-}
-
-void MainWindow::wallpaperAdded(size_t)
-{
 }

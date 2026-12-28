@@ -7,19 +7,21 @@
 #include "historylist/chistorylist.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QElapsedTimer>
 #include <QString>
-#include <QTime>
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
 #include <map>
 
 struct WallpaperWatcher {
-	virtual void wallpaperChanged(size_t) = 0;
-	virtual void wallpaperAdded(size_t) = 0;
-	virtual void timeToNextSwitch(size_t) = 0;
-	virtual void listChanged(size_t) = 0;
-	virtual void listCleared() = 0;
+	virtual void wallpaperChanged(size_t) {}
+	virtual void timeToNextSwitch(size_t) {}
+	virtual void listChanged(size_t) {}
+	virtual void listCleared() {}
+	// Image files must not be open between these two calls: Windows neither moves nor deletes an open file
+	virtual void aboutToDeleteFiles() {}
+	virtual void finishedDeletingFiles() {}
 };
 
 class WallpaperChanger : public ImageListWatcher, public CallbackCaller<WallpaperWatcher>
@@ -31,6 +33,8 @@ public:
 	static WallpaperChanger& instance ();
 
 // Wallpapers
+	bool containsImage(qulonglong id) const;
+	// Requires an ID of an image in the list
 	size_t indexByID(qulonglong id) const;
 	qulonglong idByIndex(size_t index) const;
 
@@ -44,8 +48,8 @@ public:
 	const Image &image(size_t idx) const;
 	// Sets the image as a wallpaper
 	bool setWallpaper(size_t idx, bool addToHistory = true);
-	// Delete images from disk by IDs
-	void deleteImagesFromDisk(const std::vector<qulonglong /*ids*/>& batch);
+	// Delete images from disk by IDs. Returns the IDs of those that could not be deleted: they stay in the list.
+	std::vector<qulonglong /*ids*/> deleteImagesFromDisk(const std::vector<qulonglong /*ids*/>& batch, DeletionMode mode);
 	// Remove batch of images from the list by their IDs
 	void removeImages(const std::vector<qulonglong /*ids*/>& batch);
 	// Remove non-existent entries from list
@@ -84,7 +88,7 @@ public:
 
 // Listeners
 	// Signal that image list has changed
-	void listChanged(size_t index) override;
+	void listChanged(size_t addedIndex) override;
 	// Signal that image list has been cleared
 	void listCleared() override;
 
@@ -100,6 +104,7 @@ private:
 private:
 	ImageList    _imageList;
 	qulonglong   _currentWPId;
+	// Holds exactly the images in the list
 	std::map<qulonglong /*id*/, size_t /*index*/> _indexById;
 	bool         _bUpdatesEnabled;
 
@@ -108,7 +113,7 @@ private:
 	CHistoryList<qulonglong> _previousWallPapers;
 	QTimer                   _qTimer;
 	// Time since last switch
-	QTime                    _qTime;
+	QElapsedTimer            _timeSinceSwitch;
 
 private:
 	static QString normalizeFileName(QString filename);

@@ -6,8 +6,8 @@ DISABLE_COMPILER_WARNINGS
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
-#include <string>
 
 ImageList::ImageList()
 {
@@ -61,14 +61,14 @@ const Image &ImageList::operator [](size_t index) const
 
 bool ImageList::saveList( const QString& filename ) const
 {
-	std::ofstream file(filename.toStdWString().c_str(), std::ios_base::binary);
+	std::ofstream file(std::filesystem::path{ filename.toStdU16String() }, std::ios_base::binary);
 	if (!file.is_open())
 		return false;
 
 	for (size_t i = 0; i < _list.size(); ++i)
 	{
 		const QByteArray path = _list[i].imageFilePath().toUtf8();
-		const int pathSize = path.size();
+		const int pathSize = static_cast<int>(path.size());
 		file.write((const char*)&pathSize, sizeof (pathSize));
 		file.write(path.constData(), path.size());
 		file.write((const char*)&_list[i].params(), sizeof(ImgParams));
@@ -79,7 +79,7 @@ bool ImageList::saveList( const QString& filename ) const
 
 bool ImageList::loadList( const QString& filename )
 {
-	std::ifstream file(filename.toStdWString().c_str(), std::ios_base::binary);
+	std::ifstream file(std::filesystem::path{ filename.toStdU16String() }, std::ios_base::binary);
 	if (!file.is_open())
 		return false;
 
@@ -106,34 +106,40 @@ bool ImageList::loadList( const QString& filename )
 	return true;
 }
 
-//Deletes corresponding files from disk and removes from the list if deletion successful
-bool ImageList::deleteFilesFromDisk(const std::vector<size_t> &indexes)
+static bool deleteFile(const QString& path, DeletionMode mode)
 {
-	decltype(_list) newList;
+	QFile file(path);
+	if (!file.exists())
+		return true;
 
-	for (size_t i = 0; i < _list.size(); ++i)
-	{
-		if (std::find(indexes.begin(), indexes.end(), i) == indexes.end())
-			newList.push_back(_list[i]);
-		else 
-		{
-			QFile file (_list[i].imageFilePath());
-			file.setPermissions(file.permissions() | QFile::WriteUser);
-			if (!file.remove())
-			{
-				qDebug() << "failed to remove: " << file.errorString();
-				newList.push_back(_list[i]);
-			}
-			else
-			{
-				qDebug() << "Deleted: " << file.fileName();
-			}
-		}
-	}
+	if (mode == DeletionMode::Permanent)
+		file.setPermissions(file.permissions() | QFile::WriteUser);
 
-	_list = newList;
+	const bool deleted = mode == DeletionMode::Trash ? file.moveToTrash() : file.remove();
+	if (!deleted)
+		qDebug() << "Failed to delete" << path << ":" << file.errorString();
+	return deleted;
+}
 
-	invokeCallback(&ImageListWatcher::listChanged, invalid_index);
+std::vector<qulonglong> ImageList::deleteFilesFromDisk(const std::vector<size_t> &indexes, DeletionMode mode)
+{
+	std::vector<Image> images;
+	for (const size_t index : indexes)
+		images.push_back(_list[index]);
 
-	return true;
+	// _list may change during this loop: moving a file to Trash can process window messages on Windows
+	std::vector<qulonglong> deletedIds;
+	for (const Image& image : images)
+		if (deleteFile(image.imageFilePath(), mode))
+			deletedIds.push_back(image.id());
+
+	const size_t numRemoved = std::erase_if(_list, [&deletedIds](const Image& image) { return std::ranges::contains(deletedIds, image.id()); });
+	if (numRemoved > 0)
+		invokeCallback(&ImageListWatcher::listChanged, invalid_index);
+
+	std::vector<qulonglong> failedIds;
+	for (const Image& image : _list)
+		if (std::ranges::contains(images, image.id(), &Image::id))
+			failedIds.push_back(image.id());
+	return failedIds;
 }

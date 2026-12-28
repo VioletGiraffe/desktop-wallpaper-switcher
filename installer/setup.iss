@@ -1,14 +1,19 @@
-#define AppVerStr GetFileVersion("binaries/WallpaperSwitcher.exe")
+#define AppVerStr GetVersionNumbersString("binaries/WallpaperSwitcher.exe")
 
 [Setup]
 AppVerName=Wallpaper Switcher {#AppVerStr}
 AppName=Wallpaper Switcher
 AppId=WallpaperSwitcher
-DefaultDirName={pf}\Wallpaper Switcher
+DefaultDirName={autopf}\Wallpaper Switcher
 DefaultGroupName=Wallpaper Switcher
 AllowNoIcons=true
 OutputDir=.
 OutputBaseFilename=WallpaperSwitcher
+
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+; Windows 10 1809: Qt 6 requires it
+MinVersion=10.0.17763
 
 ;SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\WallpaperSwitcher.exe
@@ -29,20 +34,11 @@ Name: startup; Description: "Automatically run the program when Windows starts";
 
 [Files]
 
-;Main binaries
-Source: binaries/WallpaperSwitcher.exe; DestDir: {app}; Flags: ignoreversion;
-
-;3rdparty binaries
-
-;Qt binaries
-Source: binaries/Qt/*; DestDir: {app}; Flags: ignoreversion;
-
-;Qt plugins 
-Source: binaries/Qt/imageformats\*; DestDir: {app}\imageformats; Flags: ignoreversion;
-Source: binaries/Qt/platforms\*; DestDir: {app}\platforms; Flags: ignoreversion skipifsourcedoesntexist;
-
-;MSVC binaries
-Source: binaries/msvcr/*; DestDir: {app}; Flags: ignoreversion;
+; Its own entry: being a non-wildcard Source, it makes a missing exe a compile error
+Source: binaries\WallpaperSwitcher.exe; DestDir: {app}; Flags: ignoreversion;
+; Qt with its plugins
+Source: binaries\*; DestDir: {app}; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "WallpaperSwitcher.exe,vc_redist.x64.exe"
+Source: binaries\vc_redist.x64.exe; DestDir: {tmp}; Flags: deleteafterinstall
 
 [Icons]
 Name: {group}\Wallpaper Switcher; Filename: {app}\WallpaperSwitcher.exe;
@@ -52,4 +48,5 @@ Name: {userstartup}\Wallpaper Switcher; Filename: {app}\WallpaperSwitcher.exe; T
 Name: {userdesktop}\Wallpaper Switcher; Filename: {app}\WallpaperSwitcher.exe; Tasks: desktopicon;
 
 [Run]
+Filename: {tmp}\vc_redist.x64.exe; Parameters: "/install /quiet /norestart"; StatusMsg: Installing Microsoft C++ Runtime...; Flags: runhidden waituntilterminated
 Filename: {app}\WallpaperSwitcher.exe; Description: {cm:LaunchProgram,Wallpaper Switcher}; Flags: nowait postinstall skipifsilent

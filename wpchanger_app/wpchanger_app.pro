@@ -1,59 +1,37 @@
-TARGET   = WallpaperSwitcher
 TEMPLATE = app
+TARGET   = WallpaperSwitcher
 
-QT = gui core widgets
+QT = core gui widgets
+linux*: QT += dbus # qtutils' utils/filemanager.cpp
 
-mac* | linux*{
-	CONFIG(release, debug|release):CONFIG += Release
-	CONFIG(debug, debug|release):CONFIG += Debug
-}
+include(../global.pri)
 
-contains(QT_ARCH, x86_64) {
-	ARCHITECTURE = x64
-} else {
-	ARCHITECTURE = x86
-}
+INCLUDEPATH += \
+	src/qt \
+	../image/src \
+	../wpchanger/src \
+	../qtutils \
+	../cpputils \
+	../cpp-template-utils
 
+HEADERS += \
+	$$files(src/qt/*.h) \
+	$$files(src/qt/imagelist/*.h) \
+	$$files(src/qt/thumbnailwidget/*.h)
 
-Release:OUTPUT_DIR=release/$${ARCHITECTURE}
-Debug:OUTPUT_DIR=debug/$${ARCHITECTURE}
+SOURCES += \
+	$$files(src/qt/*.cpp) \
+	$$files(src/qt/imagelist/*.cpp) \
+	$$files(src/qt/thumbnailwidget/*.cpp)
 
-DESTDIR  = ../bin/$${OUTPUT_DIR}
-OBJECTS_DIR = ../build/$${OUTPUT_DIR}/$${TARGET}
-MOC_DIR     = ../build/$${OUTPUT_DIR}/$${TARGET}
-UI_DIR      = ../build/$${OUTPUT_DIR}/$${TARGET}
-RCC_DIR     = ../build/$${OUTPUT_DIR}/$${TARGET}
+FORMS += \
+	$$files(src/qt/*.ui) \
+	$$files(src/qt/imagelist/*.ui)
 
-win*{
-	QMAKE_CXXFLAGS += /MP /wd4251 /openmp
-	QMAKE_CXXFLAGS_WARN_ON = -W4
-	DEFINES += WIN32_LEAN_AND_MEAN NOMINMAX _SCL_SECURE_NO_WARNINGS
+RESOURCES += src/qt/resource.qrc
 
-	QMAKE_LFLAGS += /DEBUG:FASTLINK
-
-	Debug:QMAKE_LFLAGS += /INCREMENTAL
-	Release:QMAKE_LFLAGS += /OPT:REF /OPT:ICF
-}
-
-mac* | linux* {
-	QMAKE_CFLAGS   += -pedantic-errors -std=c99
-	QMAKE_CXXFLAGS += -pedantic-errors
-	QMAKE_CXXFLAGS_WARN_ON = -Wall -Wno-c++11-extensions -Wno-local-type-template-args -Wno-deprecated-register
-
-	Release:DEFINES += NDEBUG=1
-	Debug:DEFINES += _DEBUG
-}
-
-LIBS += -L$${DESTDIR} -limage -lwpchanger -lqtutils -lcpputils
-
-INCLUDEPATH +=  ../image/src \
-				../wpchanger/src \
-				../cpp-template-utils \
-				../qtutils \
-				../cpputils \
-				src/qt
-
-include (src/qt/app.pri)
-include (src/qt/thumbnailwidget/thumbnail.pri)
-include (src/qt/imagelist/imagelist.pri)
-include (src/qt/thumbnailexplorer/thumbnailexplorer.pri)
+# GNU ld resolves left to right: each library precedes the ones it uses
+LIBS += -L$${DESTDIR} -lwpchanger -limage -lqtutils -lcpputils
+# Unix only: MSBuild tracks link inputs itself
+mac* | linux*: PRE_TARGETDEPS += $${DESTDIR}/libwpchanger.a $${DESTDIR}/libimage.a $${DESTDIR}/libqtutils.a $${DESTDIR}/libcpputils.a
+include(../cpputils/dependencies.pri)

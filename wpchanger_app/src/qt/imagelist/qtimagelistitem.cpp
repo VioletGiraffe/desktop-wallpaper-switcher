@@ -3,15 +3,12 @@
 #include <QTreeWidgetItem>
 #include <assert.h>
 
-static const unsigned char currentWpMarkSymbol[] = {
-	0xB6, // ▶
-	0x25
-};
+static const QString currentWpMarkSymbol = QStringLiteral("▶");
 
 QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* = false*/)
 {
 	if (currentlySetWallpaper)
-		setText(MarkerColumn, QString::fromUtf16((const ushort*)currentWpMarkSymbol));
+		setText(MarkerColumn, currentWpMarkSymbol);
 
 	const qulonglong id = img.id();
 
@@ -71,5 +68,5 @@ bool QtImageListItem::operator<( const QTreeWidgetItem &other ) const
 
 void QtImageListItem::setCurrent( bool current /*= true*/ )
 {
-	setText(MarkerColumn, current ? QString::fromUtf16((const ushort*)currentWpMarkSymbol) : QString());
+	setText(MarkerColumn, current ? currentWpMarkSymbol : QString());
 }

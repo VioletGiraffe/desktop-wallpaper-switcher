@@ -1,6 +1,7 @@
 #include "wallpaperchanger.h"
 #include "settings.h"
 #include "settings/csettings.h"
+#include "assert/advanced_assert.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QCoreApplication>
@@ -44,6 +45,11 @@ WallpaperChanger& WallpaperChanger::instance()
 	return inst;
 }
 
+
+bool WallpaperChanger::containsImage(qulonglong id) const
+{
+	return _indexById.count(id) > 0;
+}
 
 size_t WallpaperChanger::indexByID(qulonglong id) const
 {
@@ -103,8 +109,7 @@ bool WallpaperChanger::setWallpaper( size_t idx, bool addToHistory /*= true*/ )
 	if (succ)
 	{
 		// Reset timer
-		_qTime.restart();
-		_qTime.start();
+		_timeSinceSwitch.start();
 
 		_currentWPId = _imageList[idx].id();
 		if (addToHistory)
@@ -117,7 +122,7 @@ bool WallpaperChanger::setWallpaper( size_t idx, bool addToHistory /*= true*/ )
 }
 
 // Delete images from disk by IDs
-void WallpaperChanger::deleteImagesFromDisk(const std::vector<qulonglong> &batchIDs)
+std::vector<qulonglong> WallpaperChanger::deleteImagesFromDisk(const std::vector<qulonglong> &batchIDs, DeletionMode mode)
 {
 	std::vector<size_t> batchIndexes;
 	for (auto id = batchIDs.begin(); id != batchIDs.end(); ++id)
@@ -127,13 +132,10 @@ void WallpaperChanger::deleteImagesFromDisk(const std::vector<qulonglong> &batch
 			batchIndexes.push_back(index->second);
 	}
 
-	_imageList.deleteFilesFromDisk(batchIndexes);
-	adjustHistoryForObsoleteImages();
-	if (std::find(batchIDs.begin(), batchIDs.end(), _currentWPId) != batchIDs.end())
-	{
-		_currentWPId = invalid_id;
-		invokeCallback(&WallpaperWatcher::wallpaperChanged, invalid_index);
-	}
+	invokeCallback(&WallpaperWatcher::aboutToDeleteFiles);
+	std::vector<qulonglong> failedIds = _imageList.deleteFilesFromDisk(batchIndexes, mode);
+	invokeCallback(&WallpaperWatcher::finishedDeletingFiles);
+	return failedIds;
 }
 
 // Remove batch of images from the list by their IDs
@@ -200,8 +202,8 @@ int WallpaperChanger::interval()
 
 int WallpaperChanger::timeLeft() const
 {
-	const int t = interval() - _qTime.elapsed() / 1000;
-	return t >= 0 ? t : 0;
+	const qint64 t = interval() - _timeSinceSwitch.elapsed() / 1000;
+	return t >= 0 ? static_cast<int>(t) : 0;
 }
 
 // Index of the currently set wallpaper (size_t_max if none from the list is set)
@@ -221,13 +223,17 @@ void WallpaperChanger::enableListUpdateCallbacks(bool enable /* = true*/)
 }
 
 // Signal that image list has changed
-void WallpaperChanger::listChanged(size_t /*index*/)
+void WallpaperChanger::listChanged(size_t addedIndex)
 {
 	_currentWPId = invalid_id;
 	adjustHistoryForObsoleteImages();
-	for (size_t index = 0; index < _imageList.size(); ++index)
+	if (addedIndex != invalid_index)
+		_indexById[_imageList[addedIndex].id()] = addedIndex;
+	else
 	{
-		_indexById[_imageList[index].id()] = index;
+		_indexById.clear();
+		for (size_t index = 0; index < _imageList.size(); ++index)
+			_indexById[_imageList[index].id()] = index;
 	}
 
 	if (_bUpdatesEnabled)
@@ -246,12 +252,12 @@ void WallpaperChanger::listCleared()
 
 void WallpaperChanger::onTimeout()
 {
-	int t = interval() - _qTime.elapsed() / 1000;
-	if (t <= 0)
+	const int t = timeLeft();
+	if (t == 0)
 	{
-		_qTime.restart();
-		t = 0;
-		while (!nextWallpaper());
+		_timeSinceSwitch.start();
+		// Limited: when no image can be set, the next attempts wait for the next interval
+		for (size_t attempt = 0; attempt < numImages() && !nextWallpaper(); ++attempt);
 	}
 
 	invokeCallback(&WallpaperWatcher::timeToNextSwitch, t);
@@ -285,25 +291,26 @@ bool WallpaperChanger::setWallpaperImpl(size_t idx)
 #else
 #error unkown platform
 #endif
+	return false;
 #endif
 }
 
 // Check if any of the images from a list provided are in history, adjust history if so (to prevent invalid history record)
 void WallpaperChanger::adjustHistoryForObsoleteImages()
 {
-	decltype(_previousWallPapers) newHistory;
+	std::vector<qulonglong> newHistory;
 	for (size_t i = 0; i < _previousWallPapers.size(); ++i)
 	{
 		// If image is no longer present - delete it from history
 		for (size_t imageIndex = 0; imageIndex < _imageList.size(); ++imageIndex)
 			if (_imageList[imageIndex].id() == _previousWallPapers[i])
 			{
-				newHistory.addLatest(_previousWallPapers[i]);
+				newHistory.push_back(_previousWallPapers[i]);
 				break;
 			}
 	}
 
-	_previousWallPapers = newHistory;
+	_previousWallPapers.assign(newHistory);
 }
 
 QString WallpaperChanger::normalizeFileName( QString filename )
@@ -337,8 +344,7 @@ bool WallpaperChanger::isSupportedImageFile( const QString& file )
 //Switching
 void WallpaperChanger::startSwitching ()
 {
-	_qTime.restart();
-	_qTime.start();
+	_timeSinceSwitch.start();
 	_qTimer.start();
 }
 

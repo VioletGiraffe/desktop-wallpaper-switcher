@@ -56,7 +56,7 @@ private slots:
 	void removeNonExistingEntries();
 	// Removes current wallpaper from list
 	void removeCurrentWp();
-	// Deletes current wallpaper from disk
+	// Moves the file of the current wallpaper to Trash
 	void deleteCurrentWp();
 	void deleteCurrentAndSwitchToNext();
 	// Request to show "About" window
@@ -113,7 +113,6 @@ private slots:
 	void wallpaperChanged(size_t index) override;
 	// Time until next switch
 	void timeToNextSwitch(size_t seconds) override;
-	void wallpaperAdded(size_t) override;
 
 private:
 	void selectImage (qulonglong id);
@@ -126,8 +125,8 @@ private:
 
 	//Remove selected images from the list
 	void removeSelectedImages();
-	//Delete selected images from disk (and from the list if successful)
-	void deleteSelectedImagesFromDisk();
+	//Move the files of the selected images to Trash (and remove the images from the list if successful)
+	void moveSelectedImagesToTrash();
 
 	//Displays info for image at specified index
 	void displayImageInfo(size_t imageIndex);

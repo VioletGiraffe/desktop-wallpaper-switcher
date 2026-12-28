@@ -226,3 +226,4 @@ pip-log.txt
 .mr.developer.cfg
 /.vs/
 .qmake.stash
+/scripts/local-env.ps1

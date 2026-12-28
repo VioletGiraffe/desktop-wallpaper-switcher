@@ -2,6 +2,7 @@
 
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
+#include <QImageReader>
 RESTORE_COMPILER_WARNINGS
 
 #include "mainwindow.h"
@@ -11,6 +12,9 @@ int main(int argc, char *argv[])
 	QApplication a(argc, argv);
 	a.setOrganizationName("VGSoft");
 	a.setApplicationName("WPChanger");
+
+	// No limit: the default of 256 MB rejects images over 67 megapixels
+	QImageReader::setAllocationLimit(0);
 
 	MainWindow w;
 	w.loadGeometry();
