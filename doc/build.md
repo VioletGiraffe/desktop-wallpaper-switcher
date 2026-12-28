@@ -33,13 +33,13 @@ up on the next qmake run, which the scripts always do.
 
 ## CI
 
-`.github/workflows/CI.yml` runs the tests on Windows, then builds the installer and uploads it. It uses a trimmed Qt kit from
-`VioletGiraffe/qt-for-win`: a new Qt module may be missing there.
+`.github/workflows/CI.yml` runs the tests on Windows, then builds the installer and uploads it. For a tag it also creates a draft release.
+It uses a trimmed Qt kit from `VioletGiraffe/qt-for-win`: a new Qt module may be missing there.
 
 ## Release
 
 1. Set `VERSION` in `wpchanger_app/wpchanger_app.pro`. The exe, the installer and the About dialog take it from there.
-2. Commit, and tag the commit with the same number.
-3. Publish the installer that CI built for that commit.
+2. Commit, tag the commit with the same number, and push both.
+3. CI creates a draft release with the installer and a list of the commits since the previous tag. Edit the notes and publish it.
 
 The installer first removes the 32-bit versions (up to 1.1.0): a 64-bit installer does not detect them by itself.

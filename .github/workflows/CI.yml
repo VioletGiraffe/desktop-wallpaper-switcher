@@ -44,3 +44,50 @@ jobs:
       with:
         path: installer/WallpaperSwitcher.exe
         archive: false
+
+  create-release:
+    name: Create release
+    needs: windows-installer
+    if: success() && startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0 # The changelog needs the history since the previous tag
+        fetch-tags: true
+
+    - name: Download the installer
+      uses: actions/download-artifact@v8
+      with:
+        name: WallpaperSwitcher.exe
+        path: .
+
+    - name: Generate the changelog
+      id: changelog
+      run: |
+        current_tag="${GITHUB_REF#refs/tags/}"
+        previous_tag=$(git tag --sort=-creatordate | grep -Fxv "$current_tag" | head -1) || true
+        if [ -n "$previous_tag" ]; then range="$previous_tag..$current_tag"; else range="$current_tag"; fi
+
+        commits=$(git log "$range" --pretty=format:"- %s ([%h]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/%H))")
+        [ -n "$commits" ] || commits="(no commits)"
+
+        {
+          echo "body<<CHANGELOG_EOF"
+          echo "$commits"
+          echo "CHANGELOG_EOF"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Create the release
+      uses: softprops/action-gh-release@v3
+      with:
+        files: WallpaperSwitcher.exe
+        fail_on_unmatched_files: true
+        tag_name: ${{ github.ref_name }}
+        name: ${{ github.ref_name }}
+        body: ${{ steps.changelog.outputs.body }}
+        draft: true # Published by hand after editing the notes
