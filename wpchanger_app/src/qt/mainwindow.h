@@ -54,6 +54,8 @@ private slots:
 	// Moves the file of the current wallpaper to Trash
 	void deleteCurrentWp();
 	void deleteCurrentAndSwitchToNext();
+	// Shows the application log, with a link to the issue tracker
+	void reportBug();
 	// Request to show "About" window
 	void onActionAboutTriggered();
 	// Triggers a dialog window to add images to a list

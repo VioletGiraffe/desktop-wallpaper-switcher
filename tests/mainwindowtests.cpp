@@ -2,6 +2,9 @@
 #include "settings.h"
 #include "settingsdialog.h"
 
+#include "logger/cloggerinterface.h"
+#include "logger/scopedapplicationlog.h"
+
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
 #include <QCloseEvent>
@@ -15,6 +18,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QLabel>
 #include <QMenu>
 #include <QMimeData>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSpinBox>
 #include <QSplitter>
@@ -325,6 +329,25 @@ TEST_CASE_METHOD(AppFixture, "The About dialog shows the app's version", "[windo
 	QApplication::setApplicationVersion(previousVersion);
 
 	CHECK(texts.join('\n').contains("Version 12.34.56 "));
+}
+
+TEST_CASE_METHOD(AppFixture, "Report a bug shows the application log", "[window]")
+{
+	applicationLog().log("A logged line");
+
+	QString shownLog;
+	QTimer::singleShot(0, &window(), [&shownLog] {
+		QWidget* dialog = QApplication::activeModalWidget();
+		CHECK(dialog);
+		if (!dialog)
+			return;
+		if (const auto* logView = dialog->findChild<QPlainTextEdit*>())
+			shownLog = logView->toPlainText();
+		dialog->close();
+	});
+	action("actionReport_a_Bug")->trigger();
+
+	CHECK(shownLog.contains("A logged line"));
 }
 
 TEST_CASE_METHOD(AppFixture, "The Settings dialog saves on OK only", "[settings]")

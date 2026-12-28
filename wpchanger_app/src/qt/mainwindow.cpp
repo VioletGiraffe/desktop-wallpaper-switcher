@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "appdialogs/caboutdialog.h"
+#include "appdialogs/reportbugdialog.h"
 
 #include "imagedeletion.h"
 #include "imagelist/qtimagelistitem.h"
@@ -7,6 +8,7 @@
 #include "settings.h"
 #include "settings/csettings.h"
 #include "assert/advanced_assert.h"
+#include "logger/scopedapplicationlog.h"
 #include "timing/ctimeelapsed.h"
 #include "widgets/cpersistenceenabler.h"
 #include "widgets/widgetutils.h"
@@ -86,6 +88,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 		if (_wpChanger.isListModified() && sessionManager.allowsInteraction() && !offerToSaveList())
 			sessionManager.cancel();
 	});
+	connect(ui->actionReport_a_Bug, &QAction::triggered, this, &MainWindow::reportBug);
 	connect(ui->action_About, &QAction::triggered, this, &MainWindow::onActionAboutTriggered);
 
 	connect(ui->actionPrevious_Wallpaper, &QAction::triggered, this, &MainWindow::previousWallpaper);
@@ -374,6 +377,11 @@ void MainWindow::deleteCurrentAndSwitchToNext()
 {
 	deleteCurrentWp();
 	nextWallpaper();
+}
+
+void MainWindow::reportBug()
+{
+	ReportBugDialog::show(this, applicationLog(), QUrl("https://github.com/VioletGiraffe/desktop-wallpaper-switcher/issues"));
 }
 
 //Request to show "About" window

@@ -1,9 +1,8 @@
-#include "assert/advanced_assert.h"
 #include "compiler/compiler_warnings_control.h"
+#include "logger/scopedapplicationlog.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
-#include <QDebug>
 #include <QImageReader>
 RESTORE_COMPILER_WARNINGS
 
@@ -12,7 +11,7 @@ RESTORE_COMPILER_WARNINGS
 
 int main(int argc, char *argv[])
 {
-	AdvancedAssert::setLoggingFunc([](const char* message) { qCritical() << message; });
+	const ScopedApplicationLog applicationLogScope; // First: QApplication logs from its constructor to its destructor
 
 	QApplication a(argc, argv);
 	a.setOrganizationName("VGSoft");

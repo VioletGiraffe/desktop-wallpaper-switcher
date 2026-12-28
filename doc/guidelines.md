@@ -5,8 +5,8 @@ For new and changed code. Some older code does not follow them yet. The rules on
 
 ## C++ and Qt
 
-- **Assertions:** `assert_r` and its variants from `assert/advanced_assert.h` (cpputils), not `<cassert>`. They log with `qCritical()` and
-  continue, also in release builds. `assert_and_return_r` is an early return as well.
+- **Assertions:** `assert_r` and its variants from `assert/advanced_assert.h` (cpputils), not `<cassert>`. They log and continue, also in
+  release builds. `assert_and_return_r` is an early return as well. The user can see the log with Help > Report a bug.
 - **Containers:** `std::vector`, not `QList`, except where a Qt function takes or returns one.
 - **Connections:** `&Class::signal`, not `SIGNAL()` and `SLOT()`: the compiler then checks them.
 - **Qt includes** go between `DISABLE_COMPILER_WARNINGS` and `RESTORE_COMPILER_WARNINGS`.
