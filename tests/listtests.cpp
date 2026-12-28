@@ -130,13 +130,14 @@ TEST_CASE_METHOD(ListFixture, "Changes to the list count as unsaved", "[list]")
 	}
 }
 
-TEST_CASE("Files are supported by their extension if Qt can read the format", "[list]")
+TEST_CASE("Files are supported by their extension if Qt can read the format unless it is for icons", "[list]")
 {
 	for (const QByteArray& format : QImageReader::supportedImageFormats())
 	{
 		CAPTURE(format.toStdString());
-		CHECK(WallpaperChanger::isSupportedImageFile("C:/Folder/image." + format));
-		CHECK(WallpaperChanger::isSupportedImageFile("C:/Folder/image." + format.toUpper()));
+		const bool isForIcons = format == "ico" || format == "cur" || format == "icns";
+		CHECK(WallpaperChanger::isSupportedImageFile("C:/Folder/image." + format) != isForIcons);
+		CHECK(WallpaperChanger::isSupportedImageFile("C:/Folder/image." + format.toUpper()) != isForIcons);
 	}
 	for (const char* path : { "photo.jpg.txt", "folder.png/readme", "folder.png/notes.txt", "jpg", "image.", "" })
 	{

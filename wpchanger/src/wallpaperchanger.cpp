@@ -334,7 +334,8 @@ const QStringList& WallpaperChanger::supportedImageFileExtensions()
 	static const QStringList extensions = [] {
 		QStringList result;
 		for (const QByteArray& format : QImageReader::supportedImageFormats())
-			result.push_back(QString::fromLatin1(format));
+			if (format != "ico" && format != "cur" && format != "icns")
+				result.push_back(QString::fromLatin1(format));
 		return result;
 	}();
 	return extensions;

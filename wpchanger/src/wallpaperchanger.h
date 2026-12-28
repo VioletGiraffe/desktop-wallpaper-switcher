@@ -69,7 +69,7 @@ public:
 	// Interval between wallpaper switching in seconds
 	static int interval();
 
-	// The extensions of all formats that Qt can read, in lower case, without the dot. Requires a QCoreApplication: Qt looks for its image plugins once.
+	// The extensions of all formats that Qt can read, except icons and cursors, in lower case, without the dot. Requires a QCoreApplication: Qt looks for its image plugins once.
 	static const QStringList& supportedImageFileExtensions();
 	static bool isSupportedImageFile(const QString& file);
 
