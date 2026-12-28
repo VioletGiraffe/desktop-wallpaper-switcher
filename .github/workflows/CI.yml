@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    name: Windows installer
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: recursive
+
+    # The trimmed kit released by VioletGiraffe/qt-for-win
+    - name: Install Qt
+      shell: pwsh
+      run: |
+        $archive = Join-Path $env:RUNNER_TEMP 'qt.7z'
+        Invoke-WebRequest 'https://github.com/VioletGiraffe/qt-for-win/releases/download/6.12.1/qt-6.12.1-msvc2022_64.7z' -OutFile $archive
+        7z x $archive "-o$env:RUNNER_TEMP\Qt" | Out-Null
+        if ($LASTEXITCODE) { throw "7z failed with exit code $LASTEXITCODE" }
+        "QT_ROOT_DIR=$env:RUNNER_TEMP\Qt" >> $env:GITHUB_ENV
+
+    - name: Build the app and the installer
+      shell: cmd
+      run: installer\create_installer.bat
+
+    - name: Upload the installer
+      uses: actions/upload-artifact@v7
+      with:
+        path: installer/WallpaperSwitcher.exe
+        archive: false
