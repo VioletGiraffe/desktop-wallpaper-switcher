@@ -22,7 +22,9 @@ protected:
 
 private:
 	//The image for which to draw a thumbnail
-	QImage _imgDrawer;
+	QImage _image;
+	// _image at its size on the screen. Null until painted.
+	QImage _scaledImage;
 };
 
 #endif // IMAGETHUMBNAILWIDGET_H

@@ -1,6 +1,8 @@
 #include "appfixture.h"
+#include "image.h"
 #include "settings.h"
 #include "settingsdialog.h"
+#include "thumbnailwidget/imagethumbnailwidget.h"
 
 #include "logger/cloggerinterface.h"
 #include "logger/scopedapplicationlog.h"
@@ -8,6 +10,7 @@
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
 #include <QCloseEvent>
+#include <QColor>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDragEnterEvent>
@@ -15,12 +18,15 @@ DISABLE_COMPILER_WARNINGS
 #include <QDropEvent>
 #include <QFile>
 #include <QHeaderView>
+#include <QImage>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QMenu>
 #include <QMimeData>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRandomGenerator>
 #include <QScreen>
 #include <QSpinBox>
 #include <QSplitter>
@@ -36,6 +42,22 @@ RESTORE_COMPILER_WARNINGS
 #include <functional>
 #include <set>
 #include <string>
+
+// Every pixel differs from its neighbours, so that any resampling shows
+static QImage noise(QSize size, quint32 seed)
+{
+	QImage image(size, QImage::Format_RGB32);
+	QRandomGenerator generator(seed);
+	for (int y = 0; y < size.height(); ++y)
+		for (int x = 0; x < size.width(); ++x)
+			image.setPixel(x, y, 0xff000000 | generator.generate());
+	return image;
+}
+
+static QImage shownPixels(ImageThumbnailWidget& widget)
+{
+	return widget.grab().toImage().convertToFormat(QImage::Format_RGB32);
+}
 
 static bool appQuitsAfter(const std::function<void()>& userAction)
 {
@@ -410,6 +432,51 @@ TEST_CASE_METHOD(AppFixture, "Report a bug shows the application log", "[window]
 	action("actionReport_a_Bug")->trigger();
 
 	CHECK(shownLog.contains("A logged line"));
+}
+
+// These tests also hold with the environment variable QT_SCALE_FACTOR set to 1.25, 1.5, 1.75 or 2: the size is a multiple of 4 for this reason
+TEST_CASE_METHOD(AppFixture, "The preview copies an image that has its size to the screen pixel by pixel", "[preview]")
+{
+	ImageThumbnailWidget widget;
+	widget.resize(120, 88);
+	const QSize sizeInPixels = widget.size() * widget.devicePixelRatioF();
+
+	// The second image also replaces the first. Qt gives files named *@2x a pixel ratio of 2.
+	quint32 seed = 0;
+	for (const char* fileName : { "a.png", "b@2x.png" })
+	{
+		CAPTURE(fileName);
+		const QImage image = noise(sizeInPixels, ++seed);
+		REQUIRE(image.save(path(fileName)));
+		REQUIRE(widget.displayImage(Image(path(fileName))));
+		CHECK(shownPixels(widget) == image);
+	}
+}
+
+TEST_CASE_METHOD(AppFixture, "The preview fits the image in and centers it also after a resize", "[preview]")
+{
+	QImage image(1200, 400, QImage::Format_RGB32);
+	image.fill(Qt::darkCyan);
+	REQUIRE(image.save(path("a.png")));
+
+	ImageThumbnailWidget widget;
+	REQUIRE(widget.displayImage(Image(path("a.png"))));
+	for (const QSize size : { QSize(120, 88), QSize(240, 120) })
+	{
+		CAPTURE(size);
+		widget.resize(size);
+		const QImage shown = shownPixels(widget);
+		const int imageHeight = shown.width() / 3;
+		const int top = (shown.height() - imageHeight) / 2;
+
+		for (const int x : { 0, shown.width() - 1 })
+		{
+			CHECK(shown.pixelColor(x, top - 2) != QColor(Qt::darkCyan));
+			CHECK(shown.pixelColor(x, top + 1) == QColor(Qt::darkCyan));
+			CHECK(shown.pixelColor(x, top + imageHeight - 2) == QColor(Qt::darkCyan));
+			CHECK(shown.pixelColor(x, top + imageHeight + 1) != QColor(Qt::darkCyan));
+		}
+	}
 }
 
 TEST_CASE_METHOD(AppFixture, "The Settings dialog saves on OK only", "[settings]")
