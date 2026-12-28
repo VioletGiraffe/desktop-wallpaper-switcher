@@ -270,7 +270,12 @@ bool MainWindow::offerToSaveList()
 bool MainWindow::event(QEvent * event)
 {
 	if(event->type() == QEvent::WindowStateChange && isMinimized())
-		QTimer::singleShot(0, this, &MainWindow::hide);
+	{
+		QTimer::singleShot(0, this, [this] {
+			if (isMinimized()) // restoreWindow() may have restored it since
+				hide();
+		});
+	}
 
 	return QMainWindow::event(event);
 }

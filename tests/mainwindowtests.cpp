@@ -63,6 +63,25 @@ TEST_CASE_METHOD(AppFixture, "The main window stays open when it is shown for th
 	CHECK(window().isVisible());
 }
 
+TEST_CASE_METHOD(AppFixture, "Minimizing the main window hides it in the tray", "[window]")
+{
+	window().show();
+	window().showMinimized();
+
+	SECTION("The user minimized it")
+	{
+		CHECK(waitUntil([this] { return !window().isVisible(); }));
+	}
+	// Windows shows the window minimized at first if the app was started from a shortcut with "Run: Minimized"
+	SECTION("It stays open when it is restored at once")
+	{
+		QMetaObject::invokeMethod(&window(), "restoreWindow");
+		QCoreApplication::processEvents();
+		CHECK(window().isVisible());
+		CHECK_FALSE(window().isMinimized());
+	}
+}
+
 TEST_CASE_METHOD(AppFixture, "The main window's layout is the same after a restart", "[window][restart]")
 {
 	const auto splitter = [this] { return window().findChild<QSplitter*>("splitter"); };
