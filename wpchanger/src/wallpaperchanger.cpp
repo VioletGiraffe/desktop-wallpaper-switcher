@@ -1,15 +1,12 @@
 #include "wallpaperchanger.h"
+#include "desktopwallpaper.h"
 #include "settings.h"
 #include "settings/csettings.h"
 #include "assert/advanced_assert.h"
 
 DISABLE_COMPILER_WARNINGS
-#include <QCoreApplication>
 #include <QDebug>
-#include <QFile>
 #include <QFileInfo>
-#include <QSettings>
-#include <QStringList>
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
@@ -17,11 +14,6 @@ RESTORE_COMPILER_WARNINGS
 #include <time.h>
 #include <utility>
 #include <vector>
-
-#ifdef _WIN32
-#include <Windows.h>
-#pragma comment(lib, "user32.lib")
-#endif
 
 #define TIMER_INTERVAL 1000
 
@@ -111,10 +103,11 @@ bool WallpaperChanger::setWallpaper( size_t idx, bool addToHistory /*= true*/ )
 	// Even if this fails, so that switching in order does not get stuck on an image that cannot be set
 	_nextIndexInOrder = idx + 1;
 
-	const bool succ = setWallpaperImpl(idx);
+	const bool succ = setDesktopWallpaper(image(idx).imageFilePath(), image(idx).stretchMode());
 
 	if (succ)
 	{
+		invokeCallback(&WallpaperWatcher::wallpaperChanged, idx);
 		startCountdown(interval());
 
 		_currentWPId = _imageList[idx].id();
@@ -122,7 +115,7 @@ bool WallpaperChanger::setWallpaper( size_t idx, bool addToHistory /*= true*/ )
 			_previousWallPapers.addLatest(_currentWPId);
 	}
 	else
-		qDebug() << "Failed to set wallpaper " << normalizeFileName(image(idx).imageFilePath());
+		qDebug() << "Failed to set wallpaper " << image(idx).imageFilePath();
 
 	savePosition();
 	return succ;
@@ -333,38 +326,6 @@ void WallpaperChanger::onTimeout()
 	invokeCallback(&WallpaperWatcher::timeToNextSwitch, t);
 }
 
-// Sets the image as a wallpaper
-bool WallpaperChanger::setWallpaperImpl(size_t idx)
-{
-	const QString normPath = normalizeFileName(image(idx).imageFilePath());
-
-#ifdef _WIN32
-	{
-		QSettings settings("HKEY_CURRENT_USER\\Control Panel\\Desktop", QSettings::NativeFormat);
-		if (settings.value("TileWallpaper", "0") != "0")
-		{
-			Sleep(100);
-			settings.setValue("TileWallpaper", "0");
-		}
-		settings.setValue("WallpaperStyle", image(idx).stretchMode() == CENTERED ? "0" : "6");
-	}
-
-	const BOOL succ =  SystemParametersInfoW(SPI_SETDESKWALLPAPER, 1, (void*)normPath.utf16(), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-	if (succ)
-		invokeCallback(&WallpaperWatcher::wallpaperChanged, idx);
-
-	return succ != 0;
-#else
-#pragma warning "Setting wallpaper is not implemented for this platform"
-#if defined __linux__
-#elif defined __APPLE__
-#else
-#error unkown platform
-#endif
-	return false;
-#endif
-}
-
 void WallpaperChanger::removeObsoleteImagesFromHistory()
 {
 	std::vector<qulonglong> newHistory;
@@ -382,15 +343,6 @@ void WallpaperChanger::removeObsoleteImagesFromHistory()
 	_previousWallPapers.assign(newHistory);
 	if (!newHistory.empty())
 		_previousWallPapers.setCurrentIndex(newCurrentIndex);
-}
-
-QString WallpaperChanger::normalizeFileName( QString filename )
-{
-#ifdef _WIN32
-	return filename.replace('/', "\\");
-#else
-	return filename;
-#endif
 }
 
 bool WallpaperChanger::isSupportedImageFile( const QString& file )

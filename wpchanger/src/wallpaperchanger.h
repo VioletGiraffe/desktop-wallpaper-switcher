@@ -101,9 +101,6 @@ public:
 private:
 	void onTimeout();
 
-	// Sets the image as a wallpaper
-	bool setWallpaperImpl (size_t idx);
-
 	// Index of the first image with this path, invalid_index if there is none
 	size_t indexByPath(const QString& path) const;
 
@@ -136,8 +133,6 @@ private:
 
 private:
 	void startCountdown(int secondsLeft);
-
-	static QString normalizeFileName(QString filename);
 };
 
 #endif // WALLPAPERCHANGER_H
