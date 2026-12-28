@@ -112,7 +112,8 @@ private slots:
 	void timeToNextSwitch(size_t seconds) override;
 
 private:
-	void selectImage (qulonglong id);
+	// Replaces the selection: an image that was already selected may be the one to keep when the user deletes the selected ones
+	void selectOnly(const std::vector<qulonglong>& imageIds);
 
 	void dropEvent(QDropEvent*);
 	void dragEnterEvent(QDragEnterEvent *event);

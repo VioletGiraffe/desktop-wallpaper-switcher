@@ -17,6 +17,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QTreeWidget>
 RESTORE_COMPILER_WARNINGS
 
+#include <set>
+
 static QStringList connectionWarnings;
 
 // True if the app quit
@@ -61,6 +63,27 @@ TEST_CASE_METHOD(AppFixture, "The status bar shows status tips", "[window]")
 	QStatusTipEvent event("A tip");
 	QCoreApplication::sendEvent(&window(), &event);
 	CHECK(window().statusBar()->currentMessage() == "A tip");
+}
+
+TEST_CASE_METHOD(AppFixture, "Finding duplicate list entries selects only the repeated ones", "[window]")
+{
+	auto* rows = window().findChild<QTreeWidget*>("_imageList");
+	const auto selectedIds = [rows] {
+		std::set<qulonglong> ids;
+		for (const QTreeWidgetItem* row : rows->selectedItems())
+			ids.insert(row->data(0, IdRole).toULongLong());
+		return ids;
+	};
+
+	addImages({ "a", "b", "c" });
+	rows->selectAll();
+	action("actionFind_duplicate_list_entries")->trigger();
+	CHECK(selectedIds().empty());
+
+	addImages({ "a", "b", "a" });
+	rows->selectAll();
+	action("actionFind_duplicate_list_entries")->trigger();
+	CHECK(selectedIds() == std::set<qulonglong>{ changer().image(3).id(), changer().image(4).id(), changer().image(5).id() });
 }
 
 TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to Trash is open are not moved", "[window][deletion]")

@@ -32,6 +32,9 @@ DISABLE_COMPILER_WARNINGS
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
+#include <set>
+#include <vector>
+
 MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	QMainWindow(parent),
 	ui(new Ui::MainWindow),
@@ -131,11 +134,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::progress, this, &MainWindow::showDuplicateSearchProgress);
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<qulonglong>& extraCopies) {
 		_progressBar.setVisible(false);
-		// The selection may hold the first copy, which has to be left when the selected images are deleted
-		if (!extraCopies.empty())
-			ui->_imageList->clearSelection();
-		for (const qulonglong id : extraCopies)
-			selectImage(id);
+		selectOnly(extraCopies);
 	});
 }
 
@@ -344,27 +343,16 @@ void MainWindow::searchByFilename(QString name)
 // Select duplicate entries in the list
 void MainWindow::selectDuplicateEntries()
 {
-	struct ImagePath {
-		ImagePath(const QString path_, qulonglong id_): path(path_), id(id_) {}
-		bool operator<(const ImagePath& other) const {return path < other.path;}
-		bool operator==(const ImagePath& other) const {return path == other.path;}
-
-		QString    path;
-		qulonglong id;
-	};
-
-	std::vector<ImagePath> imagePaths;
+	std::set<QString> paths;
+	std::vector<qulonglong> repeatedEntries;
 	for (size_t i = 0; i < _wpChanger.numImages(); ++i)
-		imagePaths.emplace_back(ImagePath(_wpChanger.image(i).imageFilePath(), _wpChanger.image(i).id()));
-
-	std::sort(imagePaths.begin(), imagePaths.end());
-
-	auto it = std::adjacent_find(imagePaths.begin(), imagePaths.end());
-	while(it != imagePaths.end())
 	{
-		selectImage(it->id);
-		it = std::adjacent_find(it+1, imagePaths.end());
+		const Image& image = _wpChanger.image(i);
+		if (!paths.insert(image.imageFilePath()).second)
+			repeatedEntries.push_back(image.id());
 	}
+
+	selectOnly(repeatedEntries);
 }
 
 // Find and select duplicate files on disk
@@ -689,10 +677,12 @@ void MainWindow::showDuplicateSearchProgress(size_t numFilesRead, size_t numFile
 	_progressBar.setVisible(true);
 }
 
-void MainWindow::selectImage(qulonglong id)
+void MainWindow::selectOnly(const std::vector<qulonglong>& imageIds)
 {
-	if (const auto item = _imageListWidgetItems.find(id); item != _imageListWidgetItems.end())
-		item->second->setSelected(true);
+	ui->_imageList->clearSelection();
+	for (const qulonglong id : imageIds)
+		if (const auto item = _imageListWidgetItems.find(id); item != _imageListWidgetItems.end())
+			item->second->setSelected(true);
 }
 
 void MainWindow::removeSelectedImages()
