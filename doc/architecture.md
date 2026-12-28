@@ -1,6 +1,6 @@
 # Architecture
 
-For developers. See also [guidelines.md](guidelines.md) and [build.md](build.md).
+For developers. See also [guidelines.md](guidelines.md), [build.md](build.md) and [backlog.md](backlog.md).
 
 ## Projects
 
