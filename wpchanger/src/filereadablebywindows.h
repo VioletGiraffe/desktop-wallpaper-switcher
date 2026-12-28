@@ -1,10 +1,14 @@
 #pragma once
 
+#include "image.h"
 #include "compiler/compiler_warnings_control.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QSize>
 #include <QString>
 RESTORE_COMPILER_WARNINGS
 
 // Returns imagePath if Windows can read the file's format. Otherwise saves a JPEG copy of the image to copyPath and returns copyPath. Empty on failure.
-QString fileReadableByWindows(const QString& imagePath, const QString& copyPath);
+// The copy has the image's size, with two exceptions: images with a side over 30000 pixels, and SVG images unless displayMode is CENTERED or TILED.
+// Their copy covers a screen of screenSize pixels if displayMode is FILL or STRETCHED, and fits in it otherwise. The proportions stay the same.
+QString fileReadableByWindows(const QString& imagePath, const QString& copyPath, QSize screenSize, WPOPTIONS displayMode);

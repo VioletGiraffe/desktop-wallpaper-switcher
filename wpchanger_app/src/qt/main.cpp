@@ -18,8 +18,8 @@ int main(int argc, char *argv[])
 	a.setApplicationName("WPChanger");
 	a.setApplicationVersion(QT_STRINGIFY(WALLPAPER_SWITCHER_VERSION));
 
-	// No limit: the default of 256 MB rejects images over 67 megapixels
-	QImageReader::setAllocationLimit(0);
+	// Up to 1073 megapixels, or half of that with 16 bits per channel. The default of 256 MB rejects images over 67 megapixels.
+	QImageReader::setAllocationLimit(4096);
 
 	// The app runs in the tray without visible windows
 	QApplication::setQuitOnLastWindowClosed(false);
