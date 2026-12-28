@@ -1,4 +1,5 @@
-# Dot-sourced by build.ps1 and create_installer.ps1. Puts the Qt kit's bin directory on PATH and the x64 MSVC environment in place, and sets:
+# Dot-sourced by build.ps1, run_tests.ps1 and create_installer.ps1. Puts the Qt kit's bin directory on PATH and the x64 MSVC environment in place,
+# and sets:
 #   $repositoryRoot - this checkout
 # Throws when the kit or Visual Studio is not found.
 #
@@ -31,4 +32,23 @@ if ($env:VSCMD_ARG_TGT_ARCH -ne 'x64')
 		if ($_ -match '^([^=]+)=(.*)$') { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] }
 	}
 	if ($LASTEXITCODE -ne 0) { throw "`"$vcvars`" failed with exit code $LASTEXITCODE." }
+}
+
+# Builds a top-level .pro file, named without the extension. Exits with code 1 on a failure.
+function Invoke-ProjectBuild([string]$project, [string]$configuration, [switch]$Rebuild)
+{
+	# A .qmake.stash pins the toolchain probed when it was written
+	Get-ChildItem $repositoryRoot -Recurse -Force -File -Filter '.qmake.stash' | Remove-Item -Force
+
+	Push-Location $repositoryRoot
+	try
+	{
+		qmake -tp vc -r "$project.pro"
+		if ($LASTEXITCODE -ne 0) { exit 1 }
+
+		$target = if ($Rebuild) { 'Rebuild' } else { 'Build' }
+		msbuild "$project.sln" "/t:$target" /nologo /m /v:minimal /clp:Summary "/p:Configuration=$configuration"
+		if ($LASTEXITCODE -ne 0) { exit 1 }
+	}
+	finally { Pop-Location }
 }

@@ -1,0 +1,209 @@
+#include "appfixture.h"
+#include "settings.h"
+
+DISABLE_COMPILER_WARNINGS
+#include <QSettings>
+RESTORE_COMPILER_WARNINGS
+
+TEST_CASE_METHOD(AppFixture, "Switching in order goes through the list and starts over", "[switching]")
+{
+	addImages({ "a", "b", "c" });
+	CHECK(switchToNext(4) == QStringList{ "a", "b", "c", "a" });
+	CHECK(takeSetAttempts() == QStringList{ "a", "b", "c", "a" });
+}
+
+TEST_CASE_METHOD(AppFixture, "An empty list has nothing to switch to", "[switching]")
+{
+	CHECK(changer().nextWallpaper());
+	changer().previousWallpaper();
+	CHECK(currentImage().isEmpty());
+	CHECK(takeSetAttempts().isEmpty());
+}
+
+TEST_CASE_METHOD(AppFixture, "List changes keep the current wallpaper and the place in the order", "[switching]")
+{
+	addImages({ "a", "b", "c" });
+	switchToNext(2);
+
+	addImages({ "d" });
+	CHECK(currentImage() == "b");
+	CHECK(markedImages() == QStringList{ "b" });
+
+	removeImages({ "a" });
+	CHECK(currentImage() == "b");
+	CHECK(markedImages() == QStringList{ "b" });
+	CHECK(switchToNext(3) == QStringList{ "c", "d", "b" });
+}
+
+TEST_CASE_METHOD(AppFixture, "After the current image is removed switching continues with the one after it", "[switching]")
+{
+	addImages({ "a", "b", "c", "d", "e", "f" });
+	switchToNext(2);
+
+	removeImages({ "b" });
+	CHECK(currentImage().isEmpty());
+	CHECK(markedImages().isEmpty());
+	CHECK(switchToNext(1) == QStringList{ "c" });
+
+	removeImages({ "c", "d", "e" });
+	CHECK(switchToNext(1) == QStringList{ "f" });
+
+	removeImages({ "f" });
+	CHECK(switchToNext(1) == QStringList{ "a" });
+}
+
+TEST_CASE_METHOD(AppFixture, "Switching in order moves past images that cannot be set", "[switching]")
+{
+	addImages({ "a", "unsettable1", "unsettable2", "b" });
+	CHECK(changer().nextWallpaper());
+
+	CHECK_FALSE(changer().nextWallpaper());
+	CHECK(currentImage() == "a");
+	CHECK_FALSE(changer().nextWallpaper());
+	CHECK(changer().nextWallpaper());
+	CHECK(currentImage() == "b");
+	CHECK(takeSetAttempts() == QStringList{ "a", "unsettable1", "unsettable2", "b" });
+
+	changer().previousWallpaper();
+	CHECK(takeSetAttempts() == QStringList{ "unsettable2" });
+	CHECK(currentImage() == "b");
+}
+
+TEST_CASE_METHOD(AppFixture, "List changes keep the place in the history", "[switching]")
+{
+	addImages({ "a", "b", "c", "d", "e" });
+	switchToNext(5);
+	changer().previousWallpaper();
+	changer().previousWallpaper();
+	REQUIRE(currentImage() == "c");
+
+	addImages({ "f" });
+	changer().previousWallpaper();
+	CHECK(currentImage() == "b");
+	CHECK(switchToNext(2) == QStringList{ "c", "d" });
+
+	removeImages({ "a" });
+	changer().previousWallpaper();
+	CHECK(currentImage() == "c");
+
+	removeImages({ "c" });
+	// Continues in order at the end of the history
+	CHECK(switchToNext(3) == QStringList{ "d", "e", "f" });
+}
+
+TEST_CASE_METHOD(AppFixture, "The main window's actions work right after the list has changed", "[switching]")
+{
+	addImages({ "a", "b" });
+	switchToNext(1);
+	addImages({ "c" });
+
+	action("actionRemove_Current_Image_from_List")->trigger();
+	CHECK(listedImages() == QStringList{ "b", "c" });
+	action("actionNext_wallpaper")->trigger();
+	CHECK(currentImage() == "b");
+	action("actionNext_wallpaper")->trigger();
+	CHECK(currentImage() == "c");
+	action("actionPrevious_Wallpaper")->trigger();
+	CHECK(currentImage() == "b");
+}
+
+TEST_CASE_METHOD(AppFixture, "A restart sets the same wallpaper and continues after it", "[switching][restart]")
+{
+	addImages({ "a", "b", "c", "d" });
+	switchToNext(3);
+	// Moves the current image to another place in the list
+	removeImages({ "a" });
+	saveAsActiveList();
+	takeSetAttempts();
+
+	restartApp();
+	CHECK(takeSetAttempts() == QStringList{ "c" });
+	CHECK(currentImage() == "c");
+	CHECK(switchToNext(1) == QStringList{ "d" });
+}
+
+TEST_CASE_METHOD(AppFixture, "After a restart the order continues after a removed current image", "[switching][restart]")
+{
+	addImages({ "a", "b", "c" });
+	saveAsActiveList();
+	switchToNext(2);
+	removeImages({ "b" });
+	takeSetAttempts();
+
+	SECTION("The changed list was saved")
+	{
+		saveAsActiveList();
+	}
+	SECTION("The changed list was not saved")
+	{
+	}
+
+	restartApp();
+	CHECK(currentImage().isEmpty());
+	CHECK(takeSetAttempts().isEmpty());
+	CHECK(switchToNext(1) == QStringList{ "c" });
+}
+
+TEST_CASE_METHOD(AppFixture, "After a restart the order continues with an image added after the last one was removed", "[switching][restart]")
+{
+	addImages({ "a", "b" });
+	switchToNext(2);
+	removeImages({ "b" });
+	addImages({ "c" });
+	saveAsActiveList();
+
+	restartApp();
+	CHECK(switchToNext(1) == QStringList{ "c" });
+}
+
+TEST_CASE_METHOD(AppFixture, "Loading a list keeps the current wallpaper if the list has it", "[switching][list]")
+{
+	addImages({ "a", "b", "c", "d" });
+	REQUIRE(changer().saveList(path("full.wil")));
+	switchToNext(2);
+	takeSetAttempts();
+
+	SECTION("The same list")
+	{
+		REQUIRE(changer().loadList(path("full.wil")));
+		CHECK(currentImage() == "b");
+		CHECK(markedImages() == QStringList{ "b" });
+		CHECK(takeSetAttempts().isEmpty());
+		CHECK(switchToNext(1) == QStringList{ "c" });
+		changer().previousWallpaper();
+		CHECK(currentImage() == "b");
+	}
+	SECTION("Another list with the image at another place")
+	{
+		removeImages({ "a" });
+		REQUIRE(currentImage() == "b");
+		REQUIRE(changer().loadList(path("full.wil")));
+		CHECK(currentImage() == "b");
+		CHECK(takeSetAttempts().isEmpty());
+		CHECK(switchToNext(1) == QStringList{ "c" });
+	}
+	SECTION("A file that cannot be opened")
+	{
+		CHECK_FALSE(changer().loadList(path("missing.wil")));
+		CHECK(currentImage() == "b");
+		CHECK(listedImages() == QStringList{ "a", "b", "c", "d" });
+	}
+}
+
+TEST_CASE_METHOD(AppFixture, "Random switching goes back through the history", "[switching]")
+{
+	QSettings().setValue(SETTINGS_RANDOMIZE, true);
+	addImages({ "a", "b", "c", "d", "e", "f", "g", "h" });
+
+	// Until two different images follow each other
+	QString previous, current;
+	REQUIRE(waitUntil([&] {
+		previous = current;
+		current = switchToNext(1).front();
+		return !previous.isEmpty() && previous != current;
+	}));
+
+	changer().previousWallpaper();
+	CHECK(currentImage() == previous);
+	CHECK(switchToNext(1) == QStringList{ current });
+}

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   windows-installer:
-    name: Windows installer
+    name: Windows tests and installer
     runs-on: windows-latest
 
     steps:
@@ -28,6 +28,12 @@ jobs:
         7z x $archive "-o$env:RUNNER_TEMP\Qt" | Out-Null
         if ($LASTEXITCODE) { throw "7z failed with exit code $LASTEXITCODE" }
         "QT_ROOT_DIR=$env:RUNNER_TEMP\Qt" >> $env:GITHUB_ENV
+
+    - name: Build and run the tests
+      shell: cmd
+      run: scripts\run_tests.bat
+      # A test that hangs would hold the job for hours otherwise
+      timeout-minutes: 20
 
     - name: Build the app and the installer
       shell: cmd

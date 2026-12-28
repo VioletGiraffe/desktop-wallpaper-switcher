@@ -1,0 +1,264 @@
+#include "appfixture.h"
+#include "settings.h"
+
+DISABLE_COMPILER_WARNINGS
+#include <QByteArray>
+#include <QDir>
+#include <QFile>
+#include <QSettings>
+#include <QTreeWidget>
+RESTORE_COMPILER_WARNINGS
+
+#include <utility>
+#include <vector>
+
+namespace {
+
+class ListFixture : public AppFixture
+{
+protected:
+	// Through the main window's Save action, so that its title shows the file
+	void saveListInWindow(const QString& fileName)
+	{
+		dialogs.chooseFile(path(fileName));
+		action("actionSave_Image_List_As")->trigger();
+		REQUIRE_FALSE(changer().isListModified());
+	}
+
+	void writeFile(const QString& fileName, const QByteArray& contents)
+	{
+		QFile file(path(fileName));
+		REQUIRE(file.open(QIODevice::WriteOnly));
+		REQUIRE(file.write(contents) == contents.size());
+	}
+
+	QByteArray readFile(const QString& fileName)
+	{
+		QFile file(path(fileName));
+		REQUIRE(file.open(QIODevice::ReadOnly));
+		return file.readAll();
+	}
+
+	bool titleShowsFile(const QString& fileName) { return window().windowTitle().endsWith(fileName); }
+};
+
+} // namespace
+
+static QByteArray bytesOf(int value)
+{
+	return QByteArray(reinterpret_cast<const char*>(&value), sizeof(value));
+}
+
+TEST_CASE_METHOD(ListFixture, "Image ids lead to their places in the list", "[list]")
+{
+	addImages({ "a", "b", "c", "d" });
+	removeImages({ "b" });
+	addImages({ "e" });
+	CHECK(listedImages() == QStringList{ "a", "c", "d", "e" });
+	for (size_t i = 0; i < changer().numImages(); ++i)
+	{
+		const qulonglong id = changer().image(i).id();
+		CHECK(changer().indexByID(id) == i);
+		CHECK(changer().idByIndex(i) == id);
+	}
+}
+
+TEST_CASE_METHOD(ListFixture, "Changes to the list count as unsaved", "[list]")
+{
+	CHECK_FALSE(changer().isListModified());
+	addImages({ "a", "b" });
+	CHECK(changer().isListModified());
+	CHECK(titleShowsUnsavedMark());
+
+	saveListInWindow("one"); // The window adds the extension
+	CHECK(titleShowsFile("one.wil"));
+	CHECK_FALSE(titleShowsUnsavedMark());
+	REQUIRE(QFile::exists(path("one.wil")));
+
+	auto* rows = window().findChild<QTreeWidget*>("_imageList");
+	const auto chooseDisplayMode = [this](WPOPTIONS mode) { QMetaObject::invokeMethod(&window(), "displayModeChanged", Q_ARG(int, mode)); };
+
+	SECTION("Not when nothing changes")
+	{
+		changer().removeImages({ 12345 });
+		changer().setStretchMode(0, changer().image(0).stretchMode());
+		rows->clearSelection();
+		chooseDisplayMode(CENTERED);
+		CHECK_FALSE(changer().isListModified());
+		CHECK_FALSE(titleShowsUnsavedMark());
+	}
+	SECTION("The last images are removed")
+	{
+		removeImages({ "a", "b" });
+		CHECK(changer().isListModified());
+		CHECK(titleShowsUnsavedMark());
+
+		REQUIRE(changer().loadList(path("one.wil")));
+		CHECK(listedImages() == QStringList{ "a", "b" });
+		CHECK_FALSE(changer().isListModified());
+		CHECK_FALSE(titleShowsUnsavedMark());
+	}
+	SECTION("Another display mode is chosen")
+	{
+		rows->topLevelItem(0)->setSelected(true);
+		chooseDisplayMode(CENTERED);
+		CHECK(changer().isListModified());
+		CHECK(titleShowsUnsavedMark());
+	}
+	SECTION("An image is dropped on the window")
+	{
+		addImages({ "c" }); // Creates the file
+		removeImages({ "c" });
+		saveListInWindow("two.wil");
+		dropOnWindow(imagePath("c"));
+		CHECK(listedImages() == QStringList{ "a", "b", "c" });
+		CHECK(changer().isListModified());
+		CHECK(titleShowsUnsavedMark());
+	}
+}
+
+TEST_CASE_METHOD(ListFixture, "Cancelling Save As keeps the list's file and the unsaved mark", "[list]")
+{
+	addImages({ "a" });
+	saveListInWindow("one.wil");
+	addImages({ "b" });
+
+	action("actionSave_Image_List_As")->trigger();
+	CHECK(titleShowsFile("one.wil"));
+	CHECK(titleShowsUnsavedMark());
+
+	action("actionSave_Image_List")->trigger();
+	CHECK_FALSE(changer().isListModified());
+	REQUIRE(changer().loadList(path("one.wil")));
+	CHECK(listedImages() == QStringList{ "a", "b" });
+}
+
+TEST_CASE_METHOD(ListFixture, "A list that cannot be saved stays unsaved", "[list]")
+{
+	addImages({ "a" });
+	SECTION("A folder has the name of the file")
+	{
+		REQUIRE(QDir().mkdir(path("folder.wil")));
+		CHECK_FALSE(changer().saveList(path("folder.wil")));
+		CHECK(changer().isListModified());
+	}
+#ifdef Q_OS_WIN // Elsewhere an open file can be replaced
+	SECTION("The file is open and cannot be replaced")
+	{
+		REQUIRE(changer().saveList(path("list.wil")));
+		const QByteArray saved = readFile("list.wil");
+		addImages({ "b" });
+
+		QFile openFile(path("list.wil"));
+		REQUIRE(openFile.open(QIODevice::ReadOnly));
+		CHECK_FALSE(changer().saveList(path("list.wil")));
+		CHECK(changer().isListModified());
+		CHECK(openFile.readAll() == saved);
+	}
+#endif
+}
+
+TEST_CASE_METHOD(ListFixture, "Opening another list asks about unsaved changes", "[list]")
+{
+	addImages({ "a" });
+	saveListInWindow("other.wil");
+	addImages({ "b" });
+	saveListInWindow("one.wil");
+
+	SECTION("No question without unsaved changes")
+	{
+		dropOnWindow(path("other.wil"));
+		CHECK(dialogs.takeNumMessageBoxes() == 0);
+		CHECK(titleShowsFile("other.wil"));
+	}
+	SECTION("Cancel keeps the list")
+	{
+		addImages({ "c" });
+		dialogs.answer({ QMessageBox::Cancel });
+		dropOnWindow(path("other.wil"));
+		CHECK(dialogs.takeNumMessageBoxes() == 1);
+		CHECK(listedImages() == QStringList{ "a", "b", "c" });
+		CHECK(titleShowsFile("one.wil"));
+		CHECK(titleShowsUnsavedMark());
+	}
+	SECTION("Discard opens the other list")
+	{
+		addImages({ "c" });
+		dialogs.answer({ QMessageBox::Discard });
+		dropOnWindow(path("other.wil"));
+		CHECK(dialogs.takeNumMessageBoxes() == 1);
+		CHECK(listedImages() == QStringList{ "a" });
+		CHECK(titleShowsFile("other.wil"));
+		CHECK_FALSE(titleShowsUnsavedMark());
+	}
+	SECTION("Save saves the changes and then opens the other list")
+	{
+		addImages({ "c" });
+		dialogs.answer({ QMessageBox::Save });
+		dialogs.chooseFile(path("other.wil"));
+		action("actionLoad_Image_List")->trigger();
+		CHECK(dialogs.takeNumMessageBoxes() == 1);
+		CHECK(listedImages() == QStringList{ "a" });
+		CHECK(titleShowsFile("other.wil"));
+
+		REQUIRE(changer().loadList(path("one.wil")));
+		CHECK(listedImages() == QStringList{ "a", "b", "c" });
+	}
+}
+
+TEST_CASE_METHOD(ListFixture, "A damaged list file is reported and does not replace the list", "[list]")
+{
+	addImages({ "a", "b" });
+	saveListInWindow("good.wil");
+	const QByteArray good = readFile("good.wil");
+
+	const std::vector<std::pair<const char*, QByteArray>> damagedFiles{
+		{ "A path length too large, at the start", bytesOf(0x7fffffff) + "garbage" },
+		{ "A negative path length, after good entries", good + bytesOf(-5) + "garbage" },
+		{ "Cut short in the first entry", good.left(12) },
+	};
+	for (const auto& [damage, contents] : damagedFiles)
+	{
+		INFO(damage);
+		writeFile("damaged.wil", contents);
+		dropOnWindow(path("damaged.wil"));
+		CHECK(dialogs.takeNumMessageBoxes() == 1);
+		CHECK(listedImages() == QStringList{ "a", "b" });
+		CHECK(window().findChild<QTreeWidget*>("_imageList")->topLevelItemCount() == 2);
+		CHECK_FALSE(changer().isListModified());
+		CHECK(titleShowsFile("good.wil"));
+	}
+}
+
+TEST_CASE_METHOD(ListFixture, "A list file cut short loads its complete entries and counts as unsaved", "[list]")
+{
+	addImages({ "a", "b", "c" });
+	REQUIRE(changer().saveList(path("list.wil")));
+	writeFile("short.wil", readFile("list.wil").chopped(10));
+
+	CHECK(changer().loadList(path("short.wil")));
+	CHECK(listedImages() == QStringList{ "a", "b" });
+	CHECK(changer().isListModified());
+}
+
+TEST_CASE_METHOD(ListFixture, "An empty file loads as an empty list", "[list]")
+{
+	addImages({ "a" });
+	writeFile("empty.wil", {});
+	CHECK(changer().loadList(path("empty.wil")));
+	CHECK(changer().numImages() == 0);
+	CHECK_FALSE(changer().isListModified());
+}
+
+TEST_CASE_METHOD(ListFixture, "A list with a non-ASCII file name is opened again at the next start", "[list][restart]")
+{
+	const QString fileName = "список ▶.wil";
+	addImages({ "a", "картинка" });
+	REQUIRE(changer().saveList(path(fileName)));
+	dropOnWindow(path(fileName));
+	CHECK(QSettings().value(SETTINGS_IMAGE_LIST_FILE).toString() == path(fileName));
+
+	restartApp();
+	CHECK(listedImages() == QStringList{ "a", "картинка" });
+	CHECK(titleShowsFile(fileName));
+}
