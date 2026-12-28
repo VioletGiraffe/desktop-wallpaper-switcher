@@ -6,6 +6,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QComboBox>
 #include <QDir>
 #include <QFile>
+#include <QImage>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTreeWidget>
@@ -134,6 +135,20 @@ TEST_CASE_METHOD(ListFixture, "The bits per pixel are shown with two decimals", 
 	const QString bpp = window().findChild<QTreeWidget*>("_imageList")->topLevelItem(0)->text(BppColumn);
 	CAPTURE(bpp);
 	CHECK(QRegularExpression{ R"(^\d+\.\d\d$)" }.match(bpp).hasMatch());
+}
+
+TEST_CASE_METHOD(ListFixture, "The format column shows the file extension also for a loaded list", "[list]")
+{
+	QImage image(8, 8, QImage::Format_RGB32);
+	image.fill(Qt::darkCyan);
+	REQUIRE(image.save(path("a.tif"), "PNG")); // The contents do not matter
+	REQUIRE(changer().addImage(path("a.tif")));
+	const auto shownFormat = [this] { return window().findChild<QTreeWidget*>("_imageList")->topLevelItem(0)->text(ImageFormatColumn); };
+	CHECK(shownFormat() == "TIF");
+
+	REQUIRE(changer().saveList(path("list.wil")));
+	REQUIRE(changer().loadList(path("list.wil")));
+	CHECK(shownFormat() == "TIF");
 }
 
 TEST_CASE_METHOD(ListFixture, "The chosen display mode is shown and saved and used for the wallpaper", "[list][displaymode]")

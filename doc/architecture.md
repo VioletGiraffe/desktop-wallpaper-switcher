@@ -50,5 +50,5 @@ because Windows neither moves nor deletes an open file. New code that opens imag
 - **Settings:** `QSettings`, organization `VGSoft`, application `WPChanger`. The keys are in `settings.h`, except those of the
   main window's layout, which `CPersistenceEnabler` (qtutils) stores.
 - **Image lists (`.wil`):** one record per image, without a header: the path's length in bytes (32-bit), the path in UTF-8, and `ImgParams`
-  as it is in memory. Existing files therefore fix the layout of `ImgParams` and the values of `IMGFORMAT` and `WPOPTIONS`: only add
-  new values.
+  as it is in memory. Existing files therefore fix the layout of `ImgParams` and the values of `WPOPTIONS`: only add new values.
+  `IMGFORMAT` is no longer used.

@@ -10,6 +10,7 @@ RESTORE_COMPILER_WARNINGS
 
 class QWidget;
 
+// Not used: only stored in list files, as a part of ImgParams
 enum IMGFORMAT {JPG, BMP, PNG, GIF, TIFF, XBM, XPM, UNKN};
 // How the image is placed on the screen. The values are stored in list files. 2 was used by old versions.
 enum WPOPTIONS : int {

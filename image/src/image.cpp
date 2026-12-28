@@ -45,26 +45,6 @@ bool Image::loadFromFile( const QString& filename )
 		{
 			_params._width = reader.size().width();
 			_params._height = reader.size().height();
-
-			//Determine the image format by file extension
-			const QString extension = info.suffix().toLower();
-			if (extension == "jpg" || extension == "jpeg")
-				_params._fmt = JPG;
-			else if (extension == "bmp")
-				_params._fmt = BMP;
-			else if (extension == "gif")
-				_params._fmt = GIF;
-			else if (extension == "jpg")
-				_params._fmt = JPG;
-			else if (extension == "tiff")
-				_params._fmt = TIFF;
-			else if (extension == "xbm")
-				_params._fmt = XBM;
-			else if (extension == "xpm")
-				_params._fmt = XPM;
-			else if (extension == "png")
-				_params._fmt = PNG;
-
 			_params._fileSize = (int)info.size();
 		}
 	}

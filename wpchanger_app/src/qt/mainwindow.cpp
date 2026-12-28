@@ -45,7 +45,7 @@ RESTORE_COMPILER_WARNINGS
 static void fitColumnsToSampleRow(QTreeWidget* list)
 {
 	// The longest values to expect, but only a typical name and folder: these two can be of any length
-	QTreeWidgetItem sampleRow{ QStringList{ "▶", "mountain-lake-sunrise-3840x2160.jpg", "0.09", "15360x8640", "99999 KB", displayModeName(STRETCHED), "Unknown",
+	QTreeWidgetItem sampleRow{ QStringList{ "▶", "mountain-lake-sunrise-3840x2160.jpg", "0.09", "15360x8640", "99999 KB", displayModeName(STRETCHED), "JPEG",
 		"C:/Users/Username/Pictures/Wallpapers" } };
 	assert_r(sampleRow.columnCount() == list->columnCount());
 

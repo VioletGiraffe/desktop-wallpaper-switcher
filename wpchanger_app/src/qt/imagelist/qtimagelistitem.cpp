@@ -2,6 +2,7 @@
 
 DISABLE_COMPILER_WARNINGS
 #include <QDir>
+#include <QFileInfo>
 RESTORE_COMPILER_WARNINGS
 
 static const QString currentWpMarkSymbol = QStringLiteral("▶");
@@ -49,33 +50,7 @@ QtImageListItem::QtImageListItem(const Image& img, bool currentlySetWallpaper/* 
 
 	setText(FolderColumn, img.imageFileFolder());
 
-	QString format;
-	switch (img.params()._fmt)
-	{
-	case JPG:
-		format = "JPG";
-		break;
-	case BMP:
-		format = "BMP";
-		break;
-	case PNG:
-		format = "PNG";
-		break;
-	case GIF:
-		format = "GIF";
-		break;
-	case TIFF:
-		format = "TIFF";
-		break;
-	case UNKN:
-		format = "Unknown";
-		break;
-	default:
-		format = "Unknown";
-		break;
-	}
-
-	setText(ImageFormatColumn, format);
+	setText(ImageFormatColumn, QFileInfo(img.imageFileName()).suffix().toUpper());
 }
 
 bool QtImageListItem::operator<( const QTreeWidgetItem &other ) const
