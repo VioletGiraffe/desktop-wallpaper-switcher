@@ -44,6 +44,8 @@ Source: binaries\WallpaperSwitcher.exe; DestDir: {app}; Flags: ignoreversion; Be
 ; Qt with its plugins
 Source: binaries\*; DestDir: {app}; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "WallpaperSwitcher.exe,vc_redist.x64.exe"
 Source: binaries\vc_redist.x64.exe; DestDir: {tmp}; Flags: deleteafterinstall
+Source: ..\LICENSE; DestDir: {app}; Flags: ignoreversion
+Source: ..\NOTICE; DestDir: {app}; Flags: ignoreversion
 
 [Icons]
 Name: {group}\Wallpaper Switcher; Filename: {app}\WallpaperSwitcher.exe;

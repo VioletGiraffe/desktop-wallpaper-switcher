@@ -9,7 +9,7 @@ For developers. See also [guidelines.md](guidelines.md), [build.md](build.md) an
 | `image/` | `Image`: a file with its stored parameters (`ImgParams`). The display modes |
 | `wpchanger/` | The logic without UI: `ImageList`, `WallpaperChanger`, `setDesktopWallpaper()` |
 | `wpchanger_app/` | The Qt Widgets app |
-| `tests/` | Catch2 tests; the app's sources are compiled in |
+| `tests/` | Catch2 v2 tests; the app's sources are compiled in |
 | `qtutils/`, `cpputils/`, `cpp-template-utils/` | Shared libraries, submodules |
 
 The code is kept portable: only `setDesktopWallpaper()` has no implementation outside Windows, and always fails there. The macOS and Linux builds
