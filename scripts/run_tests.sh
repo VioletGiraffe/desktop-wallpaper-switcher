@@ -35,7 +35,7 @@ if [ -n "${BUILD}" ]; then
 fi
 [ -n "${RUN}" ] || exit 0
 
-TESTS="bin/${CONFIG}/WallpaperSwitcherTests"
+TESTS="bin/${CONFIG}/WallpaperShufflerTests"
 if [ ! -x "${TESTS}" ]; then
 	echo "The ${CONFIG} tests are not built." >&2
 	exit 2

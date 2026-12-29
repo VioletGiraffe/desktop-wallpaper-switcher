@@ -51,7 +51,7 @@ jobs:
     - name: Upload the installer
       uses: actions/upload-artifact@v7
       with:
-        path: installer/WallpaperSwitcher.exe
+        path: installer/WallpaperShuffler.exe
         archive: false
 
   macos:
@@ -89,7 +89,7 @@ jobs:
     - name: Upload the DMG
       uses: actions/upload-artifact@v7
       with:
-        path: WallpaperSwitcher.dmg
+        path: WallpaperShuffler.dmg
         archive: false
 
     # The tests cannot do this: they replace the function that sets the wallpaper
@@ -102,19 +102,19 @@ jobs:
         cp wpchanger_app/src/qt/resources/app-icon.svg "$images/b.svg"
         echo '{"format":"image list","version":2}' > "$images/list.wil"
         for image in a.png a.png b.svg; do echo "{\"path\":\"$images/$image\"}" >> "$images/list.wil"; done
-        defaults write com.vgsoft.WPChanger ActiveImageList -string "$images/list.wil"
-        defaults write com.vgsoft.WPChanger Interval -int 2
-        defaults write com.vgsoft.WPChanger Randomize -bool false
+        defaults write "com.vgsoft.Giraffe's Wallpaper Shuffler" ActiveImageList -string "$images/list.wil"
+        defaults write "com.vgsoft.Giraffe's Wallpaper Shuffler" Interval -int 2
+        defaults write "com.vgsoft.Giraffe's Wallpaper Shuffler" Randomize -bool false
 
         echo 'import AppKit; print(NSWorkspace.shared.desktopImageURL(for: NSScreen.screens[0])!.path)' > "$RUNNER_TEMP/wallpaper.swift"
         swiftc -o "$RUNNER_TEMP/wallpaper" "$RUNNER_TEMP/wallpaper.swift"
 
         # Without the variables that point to the Qt kit: the libraries have to come from the app's bundle
-        env -i HOME="$HOME" bin/release/WallpaperSwitcher.app/Contents/MacOS/WallpaperSwitcher &
+        env -i HOME="$HOME" bin/release/WallpaperShuffler.app/Contents/MacOS/WallpaperShuffler &
         app=$!
         for i in $(seq 30); do sleep 0.5; "$RUNNER_TEMP/wallpaper"; done | uniq | tee "$RUNNER_TEMP/wallpapers.txt"
         kill "$app" # Fails if the app has already ended
-        ls -l "$HOME/Library/Application Support/VGSoft/WPChanger" || true # Shows the copies, in case a check below fails
+        ls -l "$HOME/Library/Application Support/VGSoft/Giraffe's Wallpaper Shuffler" || true # Shows the copies, in case a check below fails
 
         # The image itself, its copy for the second time in a row, and the copy of the SVG in another format
         grep '/a\.png$' "$RUNNER_TEMP/wallpapers.txt"
@@ -139,7 +139,7 @@ jobs:
     - name: Download the installer
       uses: actions/download-artifact@v8
       with:
-        name: WallpaperSwitcher.exe
+        name: WallpaperShuffler.exe
         path: .
 
     - name: Generate the changelog
@@ -161,7 +161,7 @@ jobs:
     - name: Create the release
       uses: softprops/action-gh-release@v3
       with:
-        files: WallpaperSwitcher.exe
+        files: WallpaperShuffler.exe
         fail_on_unmatched_files: true
         tag_name: ${{ github.ref_name }}
         name: ${{ github.ref_name }}

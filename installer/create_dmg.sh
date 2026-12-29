@@ -14,7 +14,7 @@ fi
 
 QT_DIR="$1"
 
-APP="WallpaperSwitcher"
+APP="WallpaperShuffler"
 BUNDLE="bin/release/${APP}.app"
 EXECUTABLE="${BUNDLE}/Contents/MacOS/${APP}"
 DMG="${APP}.dmg"

@@ -1,5 +1,5 @@
 TEMPLATE = app
-TARGET   = WallpaperSwitcherTests
+TARGET   = WallpaperShufflerTests
 
 QT = core gui widgets svg
 linux*: QT += dbus # qtutils' utils/filemanager.cpp

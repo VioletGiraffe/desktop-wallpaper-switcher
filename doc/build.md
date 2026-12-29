@@ -4,7 +4,7 @@ Setup and the basic commands are in the [README](../README.md). Architecture: [a
 
 ## Projects
 
-There are two qmake roots, so that the app builds without the tests: `WallpaperSwitcher.pro` and `Tests.pro`. `global.pri` holds the
+There are two qmake roots, so that the app builds without the tests: `WallpaperShuffler.pro` and `Tests.pro`. `global.pri` holds the
 compiler settings and output directories for all projects, `cpputils` and `qtutils` included. New files in the source folders are picked
 up on the next qmake run, which the scripts always do.
 
@@ -14,7 +14,7 @@ up on the next qmake run, which the scripts always do.
 |---|---|
 | `scripts\build.bat` | Builds the app. `-Configuration debug`, `-Rebuild` |
 | `scripts\run_tests.bat` | Builds and runs the tests. `-Configuration debug`, `-BuildOnly`, `-NoBuild`, `-NoSplit`; other arguments go to Catch2 |
-| `installer\create_installer.bat` | Builds the app and `installer\WallpaperSwitcher.exe`. `-NoBuild` packs the app that is already built |
+| `installer\create_installer.bat` | Builds the app and `installer\WallpaperShuffler.exe`. `-NoBuild` packs the app that is already built |
 | `update_repository.bat`, `.sh` | Pulls the repository, then the latest default branch of every submodule |
 
 - Release is the default configuration. Output goes to `bin\<configuration>`.

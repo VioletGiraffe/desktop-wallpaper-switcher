@@ -36,8 +36,8 @@ int main(int argc, char* argv[])
 	}
 	QSettings::setDefaultFormat(QSettings::IniFormat);
 	QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDirectory.path());
-	QApplication::setOrganizationName("WallpaperSwitcherTests");
-	QApplication::setApplicationName("WallpaperSwitcherTests");
+	QApplication::setOrganizationName("WallpaperShufflerTests");
+	QApplication::setApplicationName("WallpaperShufflerTests");
 
 	return runCatchSession(argc, argv);
 }

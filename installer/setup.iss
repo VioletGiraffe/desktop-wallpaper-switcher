@@ -1,19 +1,20 @@
-#define ExeVersion GetVersionNumbersString("binaries/WallpaperSwitcher.exe")
+#define AppFullName "Giraffe's Wallpaper Shuffler"
+#define ExeVersion GetVersionNumbersString("binaries/WallpaperShuffler.exe")
 ; Without the fourth number, which is always 0
 #define AppVerStr Copy(ExeVersion, 1, RPos(".", ExeVersion) - 1)
 
 [Setup]
-AppVerName=Wallpaper Switcher {#AppVerStr}
+AppVerName={#AppFullName} {#AppVerStr}
 AppVersion={#AppVerStr}
 ; The version of the installer file itself, which does not default to AppVersion
 VersionInfoVersion={#AppVerStr}
-AppName=Wallpaper Switcher
-AppId=WallpaperSwitcher
-DefaultDirName={autopf}\Wallpaper Switcher
-DefaultGroupName=Wallpaper Switcher
+AppName={#AppFullName}
+AppId=WallpaperShuffler
+DefaultDirName={autopf}\Wallpaper Shuffler
+DefaultGroupName={#AppFullName}
 AllowNoIcons=true
 OutputDir=.
-OutputBaseFilename=WallpaperSwitcher
+OutputBaseFilename=WallpaperShuffler
 
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -21,7 +22,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 
 SetupIconFile=..\wpchanger_app\src\qt\resources\app-icon.ico
-UninstallDisplayIcon={app}\WallpaperSwitcher.exe
+UninstallDisplayIcon={app}\WallpaperShuffler.exe
 
 AppCopyright=VioletGiraffe
 WizardImageBackColor=clWhite
@@ -40,26 +41,27 @@ Name: startup; Description: "Automatically run the program when Windows starts";
 [Files]
 
 ; Its own entry: being a non-wildcard Source, it makes a missing exe a compile error
-Source: binaries\WallpaperSwitcher.exe; DestDir: {app}; Flags: ignoreversion; BeforeInstall: Uninstall32BitVersion
+Source: binaries\WallpaperShuffler.exe; DestDir: {app}; Flags: ignoreversion; BeforeInstall: Uninstall32BitVersion
 ; Qt with its plugins
-Source: binaries\*; DestDir: {app}; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "WallpaperSwitcher.exe,vc_redist.x64.exe"
+Source: binaries\*; DestDir: {app}; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "WallpaperShuffler.exe,vc_redist.x64.exe"
 Source: binaries\vc_redist.x64.exe; DestDir: {tmp}; Flags: deleteafterinstall
 Source: ..\LICENSE; DestDir: {app}; Flags: ignoreversion
 Source: ..\NOTICE; DestDir: {app}; Flags: ignoreversion
 
 [Icons]
-Name: {group}\Wallpaper Switcher; Filename: {app}\WallpaperSwitcher.exe;
-Name: {group}\{cm:UninstallProgram,Wallpaper Switcher}; Filename: {uninstallexe}
-Name: {autostartup}\Wallpaper Switcher; Filename: {app}\WallpaperSwitcher.exe; Tasks: startup
+Name: {group}\{#AppFullName}; Filename: {app}\WallpaperShuffler.exe;
+Name: {group}\{cm:UninstallProgram,{#AppFullName}}; Filename: {uninstallexe}
+Name: {autostartup}\{#AppFullName}; Filename: {app}\WallpaperShuffler.exe; Tasks: startup
 
-Name: {autodesktop}\Wallpaper Switcher; Filename: {app}\WallpaperSwitcher.exe; Tasks: desktopicon;
+Name: {autodesktop}\{#AppFullName}; Filename: {app}\WallpaperShuffler.exe; Tasks: desktopicon;
 
 [Run]
 Filename: {tmp}\vc_redist.x64.exe; Parameters: "/install /quiet /norestart"; StatusMsg: Installing Microsoft C++ Runtime...; Flags: runhidden waituntilterminated
-Filename: {app}\WallpaperSwitcher.exe; Description: {cm:LaunchProgram,Wallpaper Switcher}; Flags: nowait postinstall skipifsilent
+Filename: {app}\WallpaperShuffler.exe; Description: {cm:LaunchProgram,{#AppFullName}}; Flags: nowait postinstall skipifsilent
 
 [Code]
-// Versions up to 1.1.0 were 32-bit. Setup does not find them by itself: a 64-bit installation has its uninstall entry in another part of the registry.
+// Versions up to 1.1.0 were 32-bit and named Wallpaper Switcher. Setup does not find them by itself: they have another AppId, and their uninstall entry
+// is in the 32-bit part of the registry.
 // Empty if there is none.
 function Path32BitUninstaller: String;
 begin
@@ -76,8 +78,7 @@ begin
     RegisterExtraCloseApplicationsResource(False, ExtractFilePath(Path32BitUninstaller) + 'WallpaperSwitcher.exe');
 end;
 
-// Must run before any file is installed: the user may choose the folder of the 32-bit version again.
-// Must run before the shortcuts are created: those of the 32-bit version have the same names. Its uninstaller deletes both.
+// Must run before any file is installed: the user may choose the folder of the 32-bit version, whose uninstaller deletes files there.
 procedure Uninstall32BitVersion;
 var
   ResultCode: Integer;

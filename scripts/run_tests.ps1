@@ -1,4 +1,4 @@
-# Builds Tests.pro and runs WallpaperSwitcherTests. They neither change the desktop wallpaper nor show any window.
+# Builds Tests.pro and runs WallpaperShufflerTests. They neither change the desktop wallpaper nor show any window.
 # Exit code: 1 on a build or test failure, 2 when the environment is incomplete (see environment.ps1).
 
 # No positional binding: every parameter is named, so that a Catch2 test spec cannot bind to one by position
@@ -15,7 +15,7 @@ param(
 	# Not named -Serial: PowerShell would take Catch2's -s for its abbreviation.
 	[switch]$NoSplit,
 
-	# Arguments for WallpaperSwitcherTests, e.g. a Catch2 test spec. The tests then run in one process.
+	# Arguments for WallpaperShufflerTests, e.g. a Catch2 test spec. The tests then run in one process.
 	[Parameter(ValueFromRemainingArguments)]
 	[string[]]$TestArguments
 )
@@ -25,7 +25,7 @@ try { . (Join-Path $PSScriptRoot 'environment.ps1') } catch { [Console]::Error.W
 if (-not $NoBuild) { Invoke-ProjectBuild 'Tests' $Configuration }
 if ($BuildOnly) { exit 0 }
 
-$executable = Join-Path $repositoryRoot "bin\$Configuration\WallpaperSwitcherTests.exe"
+$executable = Join-Path $repositoryRoot "bin\$Configuration\WallpaperShufflerTests.exe"
 if (-not (Test-Path $executable)) { [Console]::Error.WriteLine("Not built: `"$executable`""); exit 1 }
 
 # --warn NoTests: a test spec or name that matches nothing would exit with 0 otherwise

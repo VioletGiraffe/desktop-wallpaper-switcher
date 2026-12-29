@@ -12,5 +12,5 @@ CONFIG=release
 . "${SCRIPT_DIR}/environment.sh"
 
 cd "${SCRIPT_DIR}/.." || exit 2
-"${QMAKE}" -r WallpaperSwitcher.pro CONFIG+="${CONFIG}" || exit 1
+"${QMAKE}" -r WallpaperShuffler.pro CONFIG+="${CONFIG}" || exit 1
 make -j"$(getconf _NPROCESSORS_ONLN)" || exit 1

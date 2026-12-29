@@ -28,6 +28,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollBar>
+#include <QSettings>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStatusBar>
@@ -572,6 +573,46 @@ TEST_CASE_METHOD(AppFixture, "The preview fits the image in and centers it also 
 			CHECK(shown.pixelColor(x, top + imageHeight + 1) != QColor(Qt::darkCyan));
 		}
 	}
+}
+
+TEST_CASE_METHOD(AppFixture, "The title shows the app's name when no list is open", "[window]")
+{
+	CHECK(window().windowTitle() == QApplication::applicationName());
+	addImages({ "a" });
+	CHECK(window().windowTitle() == "* " + QApplication::applicationName());
+}
+
+TEST_CASE_METHOD(AppFixture, "Settings stored under the old app name move to the current one only if it has none", "[settings]")
+{
+	QSettings settings;
+	QSettings oldSettings(settings.format(), settings.scope(), settings.organizationName(), "WPChanger");
+	QSettings organizationSettings(settings.format(), settings.scope(), settings.organizationName());
+	for (QSettings* store : { &settings, &oldSettings })
+	{
+		store->clear();
+		store->setFallbacksEnabled(false);
+	}
+	organizationSettings.setValue("OfAllApps", 1);
+	oldSettings.setValue(SETTINGS_INTERVAL, 777);
+	oldSettings.setValue("Group/Layout", QByteArray("\0\1", 2));
+
+	SECTION("The current name has no settings")
+	{
+		moveSettingsFromOldAppName();
+		CHECK(settings.allKeys() == QStringList{ "Group/Layout", SETTINGS_INTERVAL });
+		CHECK(settings.value(SETTINGS_INTERVAL).toInt() == 777);
+		CHECK(settings.value("Group/Layout").toByteArray() == QByteArray("\0\1", 2));
+		CHECK(oldSettings.allKeys().isEmpty());
+	}
+	SECTION("The current name has settings")
+	{
+		settings.setValue(SETTINGS_RANDOMIZE, false);
+		moveSettingsFromOldAppName();
+		CHECK(settings.allKeys() == QStringList{ SETTINGS_RANDOMIZE });
+	}
+
+	oldSettings.clear();
+	organizationSettings.clear();
 }
 
 TEST_CASE_METHOD(AppFixture, "The Settings dialog saves on OK only", "[settings]")

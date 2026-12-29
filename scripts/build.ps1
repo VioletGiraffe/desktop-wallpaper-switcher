@@ -11,5 +11,5 @@ param(
 
 try { . (Join-Path $PSScriptRoot 'environment.ps1') } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 2 }
 
-Invoke-ProjectBuild 'WallpaperSwitcher' $Configuration -Rebuild:$Rebuild
+Invoke-ProjectBuild 'WallpaperShuffler' $Configuration -Rebuild:$Rebuild
 exit 0

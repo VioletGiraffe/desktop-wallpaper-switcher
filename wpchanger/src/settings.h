@@ -21,4 +21,9 @@
 #define SETTINGS_NEXT_WALLPAPER    "NextWallpaperInOrder" // Image file path, empty to start over
 #define SETTINGS_TIME_TO_SWITCH    "TimeToSwitch" // Seconds
 
+// Versions up to 1.1.0 stored the settings under the application name WPChanger.
+// Moves them to the current application name, unless it already has settings.
+// Must run after the organization and application names are set, and before anything reads a setting.
+void moveSettingsFromOldAppName();
+
 #endif // SETTINGS_H

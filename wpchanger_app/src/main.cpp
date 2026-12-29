@@ -8,6 +8,7 @@ DISABLE_COMPILER_WARNINGS
 RESTORE_COMPILER_WARNINGS
 
 #include "mainwindow.h"
+#include "settings.h"
 #include "theme.h"
 #include "wallpaperchanger.h"
 
@@ -17,8 +18,9 @@ int main(int argc, char *argv[])
 
 	QApplication a(argc, argv);
 	a.setOrganizationName("VGSoft");
-	a.setApplicationName("WPChanger");
-	a.setApplicationVersion(QT_STRINGIFY(WALLPAPER_SWITCHER_VERSION));
+	a.setApplicationName("Giraffe's Wallpaper Shuffler");
+	a.setApplicationVersion(QT_STRINGIFY(WALLPAPER_SHUFFLER_VERSION));
+	moveSettingsFromOldAppName();
 	installTheme();
 #ifndef Q_OS_MACOS // There it would replace the icon of the app's bundle in the Dock
 	QApplication::setWindowIcon(QIcon(":/app-icon.ico"));

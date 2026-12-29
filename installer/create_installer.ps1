@@ -1,4 +1,4 @@
-# Builds the app, collects it with its Qt and Visual C++ runtime in binaries\, and packs that into WallpaperSwitcher.exe here.
+# Builds the app, collects it with its Qt and Visual C++ runtime in binaries\, and packs that into WallpaperShuffler.exe here.
 # Requires Inno Setup 6. Exit code: 1 on a failure, 2 when the environment is incomplete (see scripts\environment.ps1).
 
 [CmdletBinding(PositionalBinding = $false)]
@@ -18,7 +18,7 @@ if (-not $NoBuild)
 	if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-$executable = Join-Path $PSScriptRoot '..\bin\release\WallpaperSwitcher.exe'
+$executable = Join-Path $PSScriptRoot '..\bin\release\WallpaperShuffler.exe'
 if (-not (Test-Path $executable)) { [Console]::Error.WriteLine("Not built: `"$executable`""); exit 1 }
 
 $binaries = Join-Path $PSScriptRoot 'binaries'
@@ -26,7 +26,7 @@ if (Test-Path $binaries) { Remove-Item $binaries -Recurse -Force }
 New-Item -ItemType Directory $binaries | Out-Null
 Copy-Item $executable $binaries
 
-windeployqt --release --no-translations --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --skip-plugin-types networkinformation,tls,styles (Join-Path $binaries 'WallpaperSwitcher.exe')
+windeployqt --release --no-translations --no-system-d3d-compiler --no-system-dxc-compiler --no-opengl-sw --skip-plugin-types networkinformation,tls,styles (Join-Path $binaries 'WallpaperShuffler.exe')
 if ($LASTEXITCODE -ne 0) { exit 1 }
 
 & $iscc (Join-Path $PSScriptRoot 'setup.iss')

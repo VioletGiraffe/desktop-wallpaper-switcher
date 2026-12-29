@@ -218,7 +218,6 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 				setStatusBarMessage(damagedEntriesMessage(*numDamagedEntries));
 
 			_currentListFileName = listFileName;
-			updateWindowTitle();
 
 			if (const std::optional<ImageId> currentWallpaper = _wpChanger.currentWallpaper())
 				_wpChanger.setWallpaper(*currentWallpaper);
@@ -231,6 +230,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	}
 	else
 		_statusBarMsgLabel.setText("Start by dragging and dropping images");
+	updateWindowTitle();
 
 	_progressBar.setVisible(false);
 	ui->statusBar->addWidget(&_progressBar);
@@ -851,7 +851,7 @@ std::vector<ImageId> MainWindow::selectedImageIds() const
 
 void MainWindow::updateWindowTitle()
 {
-	QString title = "Wallpaper Changer";
+	QString title = QApplication::applicationDisplayName();
 	if (_wpChanger.isListModified())
 		title.prepend("* ");
 	if (!_currentListFileName.isEmpty())

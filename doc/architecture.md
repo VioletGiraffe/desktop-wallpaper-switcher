@@ -67,8 +67,9 @@ because Windows neither moves nor deletes an open file. New code that opens imag
 
 ## Stored data
 
-- **Settings:** `QSettings`, organization `VGSoft`, application `WPChanger`. The keys are in `settings.h`, except those of the
-  main window's layout, which `CPersistenceEnabler` (qtutils) stores.
+- **Settings:** `QSettings`, organization `VGSoft`, application `Giraffe's Wallpaper Shuffler`. The keys are in `settings.h`, except those of
+  the main window's layout, which `CPersistenceEnabler` (qtutils) stores.
+  - Versions up to 1.1.0 used the application name `WPChanger`. `main()` moves their settings to the current name.
 - **Image lists (`.wil`):** UTF-8 text with one JSON object per line (JSONL). The first line has the format's name and version, every other line is one
   image: `{"fileSize":2973696,"height":2160,"mode":"fill","path":"D:/Wallpapers/canyon.jpg","width":3840}`.
   - Only the path is required. Missing sizes are read from the image file, and a missing mode is `fit`.
