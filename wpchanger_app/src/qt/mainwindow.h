@@ -4,6 +4,7 @@
 #include "compiler/compiler_warnings_control.h"
 
 #include "duplicatefilesearch.h"
+#include "duplicateswindow.h"
 #include "wallpaperchanger.h"
 #include "imagelist/qtimagelistitem.h"
 #include "thumbnailwidget/imagethumbnailwidget.h"
@@ -48,7 +49,7 @@ private slots:
 	void searchByFilename(QString name);
 	// Select duplicate entries in the list
 	void selectDuplicateEntries();
-	// Find and select duplicate files on disk
+	// Find duplicate files on disk and show them in their own window
 	void findDuplicateFiles();
 	// Remove non-existent images from list
 	void removeNonExistingEntries();
@@ -159,6 +160,7 @@ private:
 	CFilterDialog                 _imageListFilterDialog;
 
 	ImageBrowserWindow            _browserWindow;
+	DuplicatesWindow              _duplicatesWindow;
 
 	WallpaperChanger            & _wpChanger;
 	DuplicateFileSearch           _duplicateFileSearch;

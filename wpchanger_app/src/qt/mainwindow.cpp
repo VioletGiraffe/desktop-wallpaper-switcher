@@ -113,6 +113,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	_stoppedTrayIcon(grayscaleIcon(_switchingTrayIcon)),
 	_trayIcon(_stoppedTrayIcon, this),
 	_browserWindow(wpChanger),
+	_duplicatesWindow(wpChanger),
 	_wpChanger(wpChanger),
 	_duplicateFileSearch(wpChanger)
 {
@@ -233,10 +234,11 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	_progressBar.setVisible(false);
 	ui->statusBar->addWidget(&_progressBar);
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::progress, this, &MainWindow::showDuplicateSearchProgress);
-	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<ImageId>& extraCopies) {
+	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<DuplicateSet>& sets) {
 		_progressBar.setVisible(false);
-		selectOnly(extraCopies);
-		setStatusBarMessage(extraCopies.empty() ? "No duplicate images found" : QString("Duplicate images found and selected: %1").arg(extraCopies.size()));
+		setStatusBarMessage(sets.empty() ? "No duplicate images found" : "");
+		if (!sets.empty())
+			_duplicatesWindow.showSets(sets);
 	});
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::cancelled, &_progressBar, &QWidget::hide);
 }
@@ -455,7 +457,7 @@ void MainWindow::selectDuplicateEntries()
 	selectOnly(repeatedEntries);
 }
 
-// Find and select duplicate files on disk
+// Find duplicate files on disk and show them in their own window
 void MainWindow::findDuplicateFiles()
 {
 	setStatusBarMessage("Searching for duplicate images...");

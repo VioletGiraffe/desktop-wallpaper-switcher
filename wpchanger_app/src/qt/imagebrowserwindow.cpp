@@ -2,7 +2,6 @@
 #include "imagedeletion.h"
 #include "qtcore_helpers/displayformatting.hpp"
 #include "utils/filemanager.h"
-#include "utils/painterutils.h"
 
 DISABLE_COMPILER_WARNINGS
 #include "ui_imagebrowserwindow.h"
@@ -76,23 +75,12 @@ public:
 		const QRect area = style->subElementRect(QStyle::SE_ItemViewItemDecoration, &tileOption, option.widget);
 
 		const QPainterStateGuard painterStateGuard(painter);
-		const std::optional<QImage> thumbnail = _thumbnail(index.data(ImageIdRole).value<ImageId>());
-		if (!thumbnail)
+		painter->setPen(tileOption.palette.color(QPalette::Text));
+		const QRectF thumbnailRect = paintThumbnail(*painter, area, _thumbnail(index.data(ImageIdRole).value<ImageId>()));
+		if (selected && !thumbnailRect.isEmpty())
 		{
-			painter->setPen(tileOption.palette.color(QPalette::Text));
-			painter->drawText(area, Qt::AlignCenter, "Loading...");
-		}
-		else if (!thumbnail->isNull())
-		{
-			const QSizeF size = thumbnail->deviceIndependentSize();
-			const QPointF topLeft = snappedToDevicePixel(*painter, QRectF(area).center() - QPointF(size.width(), size.height()) / 2);
-			painter->drawImage(topLeft, *thumbnail);
-
-			if (selected)
-			{
-				painter->setOpacity(0.3);
-				painter->fillRect(QRectF(topLeft, size), option.palette.color(QPalette::Accent));
-			}
+			painter->setOpacity(0.3);
+			painter->fillRect(thumbnailRect, option.palette.color(QPalette::Accent));
 		}
 	}
 

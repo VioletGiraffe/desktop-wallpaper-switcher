@@ -14,17 +14,23 @@ RESTORE_COMPILER_WARNINGS
 #include <system_error>
 #include <utility>
 
+// Follows links. On Windows, QFileInfo::size() is 0 for a symbolic link (Qt 6.12.1).
+static QFileInfo linkTargetInfo(const QString& path)
+{
+	const QFileInfo info(path);
+	return info.isSymLink() ? QFileInfo(info.canonicalFilePath()) : info;
+}
+
+bool isUnchangedSinceSearch(const DuplicateFile& file)
+{
+	const QFileInfo info = linkTargetInfo(file.path);
+	return info.isFile() && info.size() == file.size && info.lastModified() == file.modified;
+}
+
 namespace {
 
-struct ImageFile
-{
-	QString path;
-	qint64 size;
-	std::vector<ImageId> imageIds; // Several if the list has the same file more than once
-};
-
 // Two paths can lead to the same file, such as with other letter case or through a mapped drive
-bool isSameFile(const ImageFile& a, const ImageFile& b)
+bool isSameFile(const DuplicateFile& a, const DuplicateFile& b)
 {
 	std::error_code error;
 	return std::filesystem::equivalent(QFileInfo(a.path).filesystemFilePath(), QFileInfo(b.path).filesystemFilePath(), error);
@@ -36,7 +42,7 @@ public:
 	explicit FileComparer(const std::atomic<bool>& cancellationRequested) : _cancellationRequested(cancellationRequested) {}
 
 	// False also if a file cannot be read
-	bool haveSameContents(const ImageFile& a, const ImageFile& b)
+	bool haveSameContents(const DuplicateFile& a, const DuplicateFile& b)
 	{
 		QFile fileA(a.path), fileB(b.path);
 		if (!fileA.open(QIODevice::ReadOnly | QIODevice::Unbuffered) || !fileB.open(QIODevice::ReadOnly | QIODevice::Unbuffered))
@@ -72,32 +78,29 @@ private:
 
 } // namespace
 
-// The files that share their size with another one, grouped by size. In a group, they are in the order of the list.
-static std::vector<std::vector<ImageFile>> filesOfSameSize(const std::vector<ListedImage>& images, const std::atomic<bool>& cancellationRequested)
+// The files that share their size with another one, grouped by size, the largest first. In a group, they are in the order of the list.
+static std::vector<std::vector<DuplicateFile>> filesOfSameSize(const std::vector<ListedImage>& images, const std::atomic<bool>& cancellationRequested)
 {
-	std::vector<ImageFile> files;
+	std::vector<DuplicateFile> files;
 	for (const auto& [id, image] : images)
 	{
 		if (cancellationRequested)
 			return {};
 
-		QFileInfo info(image.imageFilePath());
-		if (info.isSymLink())
-			info.setFile(info.canonicalFilePath()); // On Windows, QFileInfo::size() is 0 for a symbolic link (Qt 6.12.1)
 		// Not the size stored in the list: the file may have changed since
-		if (info.isFile())
-			files.push_back({ .path = image.imageFilePath(), .size = info.size(), .imageIds = { id } });
+		if (const QFileInfo info = linkTargetInfo(image.imageFilePath()); info.isFile())
+			files.push_back({ .path = image.imageFilePath(), .size = info.size(), .modified = info.lastModified(), .imageIds = { id } });
 	}
-	std::ranges::stable_sort(files, {}, &ImageFile::size);
+	std::ranges::stable_sort(files, std::ranges::greater{}, &DuplicateFile::size);
 
-	std::vector<std::vector<ImageFile>> groups;
+	std::vector<std::vector<DuplicateFile>> groups;
 	for (auto groupBegin = files.begin(); groupBegin != files.end(); )
 	{
-		const auto groupEnd = std::find_if(groupBegin, files.end(), [size = groupBegin->size](const ImageFile& file) { return file.size != size; });
-		std::vector<ImageFile> group;
+		const auto groupEnd = std::find_if(groupBegin, files.end(), [size = groupBegin->size](const DuplicateFile& file) { return file.size != size; });
+		std::vector<DuplicateFile> group;
 		for (; groupBegin != groupEnd; ++groupBegin)
 		{
-			if (const auto listedAgain = std::ranges::find(group, groupBegin->path, &ImageFile::path); listedAgain != group.end())
+			if (const auto listedAgain = std::ranges::find(group, groupBegin->path, &DuplicateFile::path); listedAgain != group.end())
 				listedAgain->imageIds.push_back(groupBegin->imageIds.front());
 			else
 				group.push_back(std::move(*groupBegin));
@@ -109,11 +112,11 @@ static std::vector<std::vector<ImageFile>> filesOfSameSize(const std::vector<Lis
 	return groups;
 }
 
-// The sets of files with the same contents. In a set, they are in the order of the list. Empty if cancelled.
-static std::vector<std::vector<ImageFile>> findFilesWithCopies(const std::vector<ListedImage>& images,
+// Empty if cancelled
+static std::vector<DuplicateSet> findDuplicateSets(const std::vector<ListedImage>& images,
 	const std::function<void(size_t numFilesCompared, size_t numFiles)>& reportProgress, const std::atomic<bool>& cancellationRequested)
 {
-	const std::vector<std::vector<ImageFile>> groups = filesOfSameSize(images, cancellationRequested);
+	const std::vector<std::vector<DuplicateFile>> groups = filesOfSameSize(images, cancellationRequested);
 	size_t numFiles = 0, numFilesCompared = 0;
 	for (const auto& group : groups)
 		numFiles += group.size();
@@ -121,11 +124,11 @@ static std::vector<std::vector<ImageFile>> findFilesWithCopies(const std::vector
 		reportProgress(0, numFiles);
 
 	FileComparer comparer(cancellationRequested);
-	std::vector<std::vector<ImageFile>> filesWithCopies;
+	std::vector<DuplicateSet> sets;
 	for (const auto& group : groups)
 	{
-		std::vector<std::vector<ImageFile>> filesByContents;
-		for (const ImageFile& file : group)
+		std::vector<std::vector<DuplicateFile>> filesByContents;
+		for (const DuplicateFile& file : group)
 		{
 			const auto copies = std::ranges::find_if(filesByContents, [&](const auto& files) { return comparer.haveSameContents(files.front(), file); });
 			if (cancellationRequested)
@@ -133,7 +136,7 @@ static std::vector<std::vector<ImageFile>> findFilesWithCopies(const std::vector
 
 			if (copies == filesByContents.end())
 				filesByContents.push_back({ file });
-			else if (const auto sameFile = std::ranges::find_if(*copies, [&](const ImageFile& other) { return isSameFile(other, file); }); sameFile != copies->end())
+			else if (const auto sameFile = std::ranges::find_if(*copies, [&](const DuplicateFile& other) { return isSameFile(other, file); }); sameFile != copies->end())
 				sameFile->imageIds.insert(sameFile->imageIds.end(), file.imageIds.begin(), file.imageIds.end());
 			else
 				copies->push_back(file);
@@ -143,9 +146,9 @@ static std::vector<std::vector<ImageFile>> findFilesWithCopies(const std::vector
 
 		for (auto& files : filesByContents)
 			if (files.size() > 1)
-				filesWithCopies.push_back(std::move(files));
+				sets.push_back(std::move(files));
 	}
-	return filesWithCopies;
+	return sets;
 }
 
 DuplicateFileSearch::DuplicateFileSearch(WallpaperChanger& wpChanger, QObject* parent) :
@@ -210,18 +213,9 @@ void DuplicateFileSearch::startThread()
 		const auto reportProgress = [&](size_t numFilesCompared, size_t numFiles) {
 			callQueued([this, numFilesCompared, numFiles] { emit progress(numFilesCompared, numFiles); });
 		};
-		const std::vector<std::vector<ImageFile>> filesWithCopies = findFilesWithCopies(images, reportProgress, cancellationRequested);
-		if (cancellationRequested)
-			return;
-
-		std::vector<ImagesByFile> imagesOfCopies;
-		for (const auto& files : filesWithCopies)
-		{
-			ImagesByFile& imagesByFile = imagesOfCopies.emplace_back();
-			for (const ImageFile& file : files)
-				imagesByFile.push_back(file.imageIds);
-		}
-		callQueued([this, imagesOfCopies = std::move(imagesOfCopies)] { onAllFilesCompared(imagesOfCopies); });
+		std::vector<DuplicateSet> sets = findDuplicateSets(images, reportProgress, cancellationRequested);
+		if (!cancellationRequested)
+			callQueued([this, sets = std::move(sets)] { onAllFilesCompared(sets); });
 	});
 }
 
@@ -232,21 +226,18 @@ void DuplicateFileSearch::stopThread()
 	++_threadNumber;
 }
 
-void DuplicateFileSearch::onAllFilesCompared(std::vector<ImagesByFile> filesWithCopies)
+void DuplicateFileSearch::onAllFilesCompared(std::vector<DuplicateSet> sets)
 {
 	_thread.join();
 	_running = false;
 
-	std::vector<ImageId> extraCopies;
-	for (ImagesByFile& imagesByFile : filesWithCopies)
+	// Images may have left the list since the search began
+	for (DuplicateSet& files : sets)
 	{
-		// Images may have left the list since the search began. The first file left must not count as an extra copy.
-		for (std::vector<ImageId>& imageIds : imagesByFile)
-			std::erase_if(imageIds, [this](ImageId id) { return !_wpChanger.containsImage(id); });
-		std::erase_if(imagesByFile, [](const std::vector<ImageId>& imageIds) { return imageIds.empty(); });
-
-		for (size_t i = 1; i < imagesByFile.size(); ++i)
-			extraCopies.insert(extraCopies.end(), imagesByFile[i].begin(), imagesByFile[i].end());
+		for (DuplicateFile& file : files)
+			std::erase_if(file.imageIds, [this](ImageId id) { return !_wpChanger.containsImage(id); });
+		std::erase_if(files, [](const DuplicateFile& file) { return file.imageIds.empty(); });
 	}
-	emit finished(extraCopies);
+	std::erase_if(sets, [](const DuplicateSet& files) { return files.size() < 2; });
+	emit finished(sets);
 }

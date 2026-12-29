@@ -52,6 +52,7 @@ void DialogAnswers::closeOpenDialog()
 		}
 
 		++_numMessageBoxes;
+		_lastMessage = messageBox->text();
 		QAbstractButton* button = nullptr;
 		if (!_answers.empty())
 		{

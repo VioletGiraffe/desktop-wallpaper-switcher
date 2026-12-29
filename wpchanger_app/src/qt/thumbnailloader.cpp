@@ -1,15 +1,35 @@
 #include "thumbnailloader.h"
 #include "utils/imagescaling.h"
+#include "utils/painterutils.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QImageReader>
 #include <QMetaObject>
+#include <QPainter>
+#include <QPointF>
+#include <QSizeF>
 #include <QString>
 #include <QThread>
 RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
 #include <utility>
+
+QRectF paintThumbnail(QPainter& painter, const QRect& area, const std::optional<QImage>& thumbnail)
+{
+	if (!thumbnail)
+	{
+		painter.drawText(area, Qt::AlignCenter, "Loading...");
+		return {};
+	}
+	if (thumbnail->isNull())
+		return {};
+
+	const QSizeF size = thumbnail->deviceIndependentSize();
+	const QPointF topLeft = snappedToDevicePixel(painter, QRectF(area).center() - QPointF(size.width(), size.height()) / 2);
+	painter.drawImage(topLeft, *thumbnail);
+	return { topLeft, size };
+}
 
 // The image scaled to fit in areaSize. Null if it cannot be decoded.
 static QImage decodeThumbnail(const QString& path, QSize areaSize)

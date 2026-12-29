@@ -7,6 +7,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QCache>
 #include <QImage>
 #include <QObject>
+#include <QRect>
+#include <QRectF>
 #include <QSize>
 #include <QThreadPool>
 RESTORE_COMPILER_WARNINGS
@@ -15,6 +17,12 @@ RESTORE_COMPILER_WARNINGS
 #include <functional>
 #include <optional>
 #include <unordered_map>
+
+class QPainter;
+
+// Paints a result of ThumbnailLoader::thumbnailOrRequest() in the middle of the area: the thumbnail, or a text in the painter's color
+// if there is none yet. Returns the place of the thumbnail, which is empty if none was painted.
+QRectF paintThumbnail(QPainter& painter, const QRect& area, const std::optional<QImage>& thumbnail);
 
 // Decodes thumbnails of the listed images on background threads, for a view that requests them while it paints.
 // No image file is open while files are being deleted.

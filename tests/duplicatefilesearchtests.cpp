@@ -5,11 +5,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
-#include <QLabel>
 #include <QProgressBar>
-#include <QStatusBar>
 #include <QThread>
-#include <QTreeWidget>
 RESTORE_COMPILER_WARNINGS
 
 #ifdef Q_OS_WIN
@@ -31,11 +28,15 @@ class DuplicateSearchFixture : public AppFixture
 protected:
 	DuplicateSearchFixture()
 	{
-		QObject::connect(&*search, &DuplicateFileSearch::finished, &*search, [this](const std::vector<ImageId>& ids) {
+		QObject::connect(&*search, &DuplicateFileSearch::finished, &*search, [this](const std::vector<DuplicateSet>& sets) {
 			++numFinished;
-			// Every reported image has to be in the list
-			for (const ImageId id : ids)
-				extraCopies.push_back(QFileInfo(changer().image(id).imageFilePath()).completeBaseName());
+			for (const DuplicateSet& files : sets)
+			{
+				CHECK(files.size() > 1);
+				for (size_t i = 1; i < files.size(); ++i)
+					for (const ImageId id : files[i].imageIds) // Every reported image has to be in the list
+						extraCopies.push_back(QFileInfo(changer().image(id).imageFilePath()).completeBaseName());
+			}
 			extraCopies.sort();
 		});
 		QObject::connect(&*search, &DuplicateFileSearch::cancelled, &*search, [this] { ++numCancelled; });
@@ -66,42 +67,10 @@ protected:
 	std::optional<DuplicateFileSearch> search{ std::in_place, changer() };
 	int numFinished = 0;
 	int numCancelled = 0;
-	QStringList extraCopies;
+	QStringList extraCopies; // The images of all files in the sets except the first one
 };
 
 } // namespace
-
-TEST_CASE_METHOD(AppFixture, "Finding duplicate files selects all copies but the first one", "[duplicates]")
-{
-	addImages({ "a", "b" });
-	addImages({ "single" }, QSize(9, 9));
-	addImages({ "c", "d" }, QSize(10, 10));
-	addImages({ "e" });
-
-	auto* rows = window().findChild<QTreeWidget*>("_imageList");
-	const auto* progressBar = window().findChild<QProgressBar*>();
-	REQUIRE(progressBar);
-	const auto selectedImages = [rows] {
-		QStringList names;
-		for (const QTreeWidgetItem* row : rows->selectedItems())
-			names.push_back(QFileInfo(row->text(FileNameColumn)).completeBaseName());
-		names.sort();
-		return names;
-	};
-	const auto statusText = [this] { return window().findChild<QStatusBar*>()->findChild<QLabel*>()->text(); };
-	// The selection from before the search must not add the copies that are to be kept
-	rows->selectAll();
-
-	action("actionFind_duplicate_files_on_disk")->trigger();
-	REQUIRE(waitUntil([&] { return statusText() == "Duplicate images found and selected: 3"; }));
-	CHECK(progressBar->isHidden());
-	CHECK(selectedImages() == QStringList{ "b", "d", "e" });
-
-	removeImages(selectedImages());
-	action("actionFind_duplicate_files_on_disk")->trigger();
-	CHECK(waitUntil([&] { return statusText() == "No duplicate images found"; }));
-	CHECK(progressBar->isHidden());
-}
 
 TEST_CASE_METHOD(AppFixture, "The progress of a search for duplicates is hidden when another list is loaded", "[duplicates]")
 {

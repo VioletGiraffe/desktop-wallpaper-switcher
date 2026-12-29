@@ -8,4 +8,4 @@
 - **Switching in the order shown**: when not switching randomly, the app follows the order in which the images were added, but the window sorts the rows by
   name at first, so the user cannot see the order. For example, a command that puts the list in the order of the rows.
 - **Finding similar images**, such as resized or recompressed copies, with a perceptual hash. The search for duplicates only finds files with identical
-  contents. Would fit into the tool for managing duplicates, [#2](https://github.com/VioletGiraffe/desktop-wallpaper-switcher/issues/2).
+  contents. Would fit into the duplicates window.

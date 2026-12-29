@@ -5,10 +5,26 @@
 #include "threading/cinterruptablethread.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QDateTime>
 #include <QObject>
+#include <QString>
 RESTORE_COMPILER_WARNINGS
 
 #include <vector>
+
+struct DuplicateFile
+{
+	QString path;
+	qint64 size;
+	QDateTime modified;
+	std::vector<ImageId> imageIds; // Several if the list has the same file more than once
+};
+
+// False if the file was edited or replaced since the search, or no longer exists
+bool isUnchangedSinceSearch(const DuplicateFile& file);
+
+// At least two files with the same contents, in the order of the list
+using DuplicateSet = std::vector<DuplicateFile>;
 
 // Searches the wallpaper list for different files with the same contents, on a background thread.
 // Only reads files of the same size, and stops at their first difference.
@@ -28,15 +44,12 @@ public:
 signals:
 	// Only counts the files that have to be compared. Not emitted if there are none.
 	void progress(size_t numFilesCompared, size_t numFiles);
-	// extraCopies: for each set of files with the same contents, the images of all files except the first one
-	void finished(const std::vector<ImageId>& extraCopies);
+	// The largest files come first
+	void finished(const std::vector<DuplicateSet>& sets);
 	// The search ended early because another list was loaded
 	void cancelled();
 
 private:
-	// For files with the same contents: the images of each file. Several if the list has the file more than once.
-	using ImagesByFile = std::vector<std::vector<ImageId>>;
-
 	void listCleared() override;
 	void aboutToDeleteFiles() override;
 	void finishedDeletingFiles() override;
@@ -44,7 +57,7 @@ private:
 	void startThread();
 	// Afterwards the thread has no file open, and nothing it has reported arrives any more
 	void stopThread();
-	void onAllFilesCompared(std::vector<ImagesByFile> filesWithCopies);
+	void onAllFilesCompared(std::vector<DuplicateSet> sets);
 
 private:
 	WallpaperChanger& _wpChanger;

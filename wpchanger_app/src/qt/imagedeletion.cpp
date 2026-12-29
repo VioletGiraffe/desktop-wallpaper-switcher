@@ -16,7 +16,7 @@ static std::vector<ImageId> deleteWithWaitCursor(WallpaperChanger& wpChanger, co
 	return wpChanger.deleteImagesFromDisk(imageIds, mode);
 }
 
-static QString pathListForMessage(const WallpaperChanger& wpChanger, const std::vector<ImageId>& imageIds)
+QString pathListForMessage(const WallpaperChanger& wpChanger, const std::vector<ImageId>& imageIds)
 {
 	static constexpr size_t MaxPaths = 10;
 

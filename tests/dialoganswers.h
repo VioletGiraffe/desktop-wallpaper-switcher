@@ -26,6 +26,8 @@ public:
 
 	// The number of message boxes closed since the last call
 	[[nodiscard]] int takeNumMessageBoxes();
+	// The text of the message box that was closed last
+	[[nodiscard]] QString lastMessage() const { return _lastMessage; }
 
 private:
 	void closeOpenDialog();
@@ -36,4 +38,5 @@ private:
 	QString _fileToChoose;
 	std::function<void()> _callbackDuringMessageBox;
 	int _numMessageBoxes = 0;
+	QString _lastMessage;
 };

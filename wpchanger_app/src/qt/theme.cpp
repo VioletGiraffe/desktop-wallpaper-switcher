@@ -66,7 +66,7 @@ static Theme darkTheme()
 }
 
 // The @name@ placeholders are the fields of CBasePalette and the tokens added in buildStyleSheet().
-// The rows of the image list and the tiles of the image browser are painted by their delegates.
+// The rows of the image list, the tiles of the image browser and parts of the duplicates window are painted by their delegates.
 static const QString styleSheetTemplate = QStringLiteral(R"(
 QToolTip { background: @surfaceAlt@; color: @text@; border: 1px solid @border@; padding: 3px 5px; }
 
@@ -113,6 +113,7 @@ QPushButton:focus { border-color: @accent@; }
 QPushButton:default { background: @accent@; color: @accentFg@; border-color: @accent@; }
 QPushButton:default:hover { background: @accentHover@; }
 QPushButton:default:focus { border-color: @text@; }
+QPushButton::menu-indicator { image: url(@arrowDownIcon@); width: 8px; height: 8px; subcontrol-position: right center; right: 6px; }
 QPushButton:disabled { background: @surfaceAlt@; color: @textDisabled@; border-color: @border@; }
 
 QLineEdit, QAbstractSpinBox, QPlainTextEdit, QTextEdit {
@@ -136,9 +137,9 @@ QAbstractSpinBox::up-arrow { image: url(@arrowUpIcon@); width: 8px; height: 8px;
 QAbstractSpinBox::down-arrow { image: url(@arrowDownIcon@); width: 8px; height: 8px; }
 
 QCheckBox { spacing: 8px; }
-QCheckBox::indicator { width: 15px; height: 15px; background: @button@; border: 1px solid @buttonBorder@; border-radius: 4px; }
-QCheckBox::indicator:hover, QCheckBox::indicator:focus { border-color: @accent@; }
-QCheckBox::indicator:checked { background: @accent@; border-color: @accent@; image: url(@checkIcon@); }
+QCheckBox::indicator, QTreeView::indicator { width: 15px; height: 15px; background: @button@; border: 1px solid @buttonBorder@; border-radius: 4px; }
+QCheckBox::indicator:hover, QCheckBox::indicator:focus, QTreeView::indicator:hover { border-color: @accent@; }
+QCheckBox::indicator:checked, QTreeView::indicator:checked { background: @accent@; border-color: @accent@; image: url(@checkIcon@); }
 
 QProgressBar { background: @surface@; color: @text@; border: 1px solid @border@; border-radius: 6px; text-align: center; }
 QProgressBar::chunk { background: @selectionBg@; border-radius: 5px; }
