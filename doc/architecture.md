@@ -26,7 +26,7 @@ tests the app on Windows and macOS. The Linux build is untested since the move t
   `commitDataRequest`, where the platform allows questions there (Windows, X11): Windows can no longer be stopped on `QEvent::Quit`.
 - `ImageBrowserWindow` - thumbnails, only for the tiles in view, decoded at their final size in screen pixels. Up to 512 MB of them are kept.
   They and the tiles exist only while the window is open.
-- `DuplicateFileSearch` - finds different files with the same contents.
+- `DuplicateFileSearch` - finds different files with the same contents. Compares only files of the same size, byte by byte.
 - `moveImagesToTrashInteractive()` - every deletion the user asks for goes through it.
 - `ScopedApplicationLog` (qtutils) - keeps Qt messages and failed assertions in memory, for Help > Report a Bug. Nothing is written to disk.
 

@@ -6,9 +6,7 @@ QT = core gui
 
 include(../global.pri)
 
-INCLUDEPATH += \
-	../cpputils \
-	../cpp-template-utils
+INCLUDEPATH += ../cpp-template-utils
 
 HEADERS += $$files(src/*.h)
 SOURCES += $$files(src/*.cpp)

@@ -1,14 +1,10 @@
 #include "image.h"
-#include "assert/advanced_assert.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QDir>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QSize>
-#include <QCryptographicHash>
-#include <QFile>
-#include <QDebug>
 RESTORE_COMPILER_WARNINGS
 
 Image::Image() : _isValid(false)
@@ -94,29 +90,4 @@ WPOPTIONS Image::stretchMode () const
 void Image::setStretchMode( WPOPTIONS mode )
 {
 	_params._wpDisplayMode = mode;
-}
-
-qulonglong Image::contentsHash() const
-{
-	QFile imageFile(_filePath);
-	if (!imageFile.exists())
-		return 0;
-
-	if (!imageFile.open(QIODevice::ReadOnly))
-	{
-		qDebug() << "Couldn't open file" << _filePath << ":" << imageFile.errorString();
-		return 0;
-	}
-
-	QCryptographicHash hasher(QCryptographicHash::Md5);
-	if (!hasher.addData(&imageFile))
-	{
-		qDebug() << "Couldn't read file" << _filePath << ":" << imageFile.errorString();
-		return 0;
-	}
-
-	const QByteArray hash = hasher.result();
-	assert_r(hash.size() == 16);
-
-	return *(qulonglong*)(hash.data()) ^ *(qulonglong*)(hash.data()+8);
 }

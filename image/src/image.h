@@ -66,9 +66,6 @@ public:
 	WPOPTIONS stretchMode () const;
 	void setStretchMode (WPOPTIONS mode);
 
-	// Careful, expensive operation. 0 if the file cannot be read.
-	qulonglong contentsHash() const;
-
 private:
 	//The name of file this Image object is associated with
 	QString _filePath;

@@ -236,7 +236,9 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<ImageId>& extraCopies) {
 		_progressBar.setVisible(false);
 		selectOnly(extraCopies);
+		setStatusBarMessage(extraCopies.empty() ? "No duplicate images found" : QString("Duplicate images found and selected: %1").arg(extraCopies.size()));
 	});
+	connect(&_duplicateFileSearch, &DuplicateFileSearch::cancelled, &_progressBar, &QWidget::hide);
 }
 
 MainWindow::~MainWindow()
@@ -456,6 +458,7 @@ void MainWindow::selectDuplicateEntries()
 // Find and select duplicate files on disk
 void MainWindow::findDuplicateFiles()
 {
+	setStatusBarMessage("Searching for duplicate images...");
 	_duplicateFileSearch.start();
 }
 
@@ -790,10 +793,10 @@ void MainWindow::keyPressEvent(QKeyEvent *e)
 	}
 }
 
-void MainWindow::showDuplicateSearchProgress(size_t numFilesRead, size_t numFiles)
+void MainWindow::showDuplicateSearchProgress(size_t numFilesCompared, size_t numFiles)
 {
-	_progressBar.setValue(static_cast<int>(100 * numFilesRead / numFiles));
-	_progressBar.setFormat(QString("Scanning files (%1/%2)... %p%").arg(numFilesRead).arg(numFiles));
+	_progressBar.setValue(static_cast<int>(100 * numFilesCompared / numFiles));
+	_progressBar.setFormat(QString("Comparing files (%1/%2)... %p%").arg(numFilesCompared).arg(numFiles));
 	_progressBar.setVisible(true);
 }
 

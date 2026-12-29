@@ -103,7 +103,7 @@ private slots:
 	void keyPressEvent(QKeyEvent* e) override;
 
 // Progress notifications
-	void showDuplicateSearchProgress(size_t numFilesRead, size_t numFiles);
+	void showDuplicateSearchProgress(size_t numFilesCompared, size_t numFiles);
 
 
 // Slots

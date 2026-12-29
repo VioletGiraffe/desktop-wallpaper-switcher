@@ -5,7 +5,9 @@ DISABLE_COMPILER_WARNINGS
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
+#include <QLabel>
 #include <QProgressBar>
+#include <QStatusBar>
 #include <QThread>
 #include <QTreeWidget>
 RESTORE_COMPILER_WARNINGS
@@ -14,8 +16,10 @@ RESTORE_COMPILER_WARNINGS
 #include <Windows.h>
 #endif
 
+#include <filesystem>
 #include <functional>
 #include <optional>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -34,6 +38,7 @@ protected:
 				extraCopies.push_back(QFileInfo(changer().image(id).imageFilePath()).completeBaseName());
 			extraCopies.sort();
 		});
+		QObject::connect(&*search, &DuplicateFileSearch::cancelled, &*search, [this] { ++numCancelled; });
 	}
 
 	[[nodiscard]] bool waitUntilFinished()
@@ -41,21 +46,26 @@ protected:
 		return waitUntil([this] { return numFinished > 0; });
 	}
 
-	// Makes the file take a while to read. It stays a valid image.
-	void enlargeFile(const QString& name)
+	// Two files with the same contents that take a while to compare. They stay valid images.
+	void addLargeCopies()
 	{
-		REQUIRE(QFile::resize(imagePath(name), 100'000'000));
+		addImages({ "large1", "large2" });
+		for (const char* name : { "large1", "large2" })
+			REQUIRE(QFile::resize(imagePath(name), LargeFileSize));
 	}
 
-	// Starts a search whose first file is still being read
-	void startReadingLargeFile()
+	// Starts a search that is still comparing the large files. No other files may have the same size.
+	void startComparingLargeFiles()
 	{
 		search->start();
-		QThread::msleep(20); // Until the background thread has opened the file
+		QThread::msleep(20); // Until the background thread has opened the files
 	}
+
+	static constexpr qint64 LargeFileSize = 300'000'000;
 
 	std::optional<DuplicateFileSearch> search{ std::in_place, changer() };
 	int numFinished = 0;
+	int numCancelled = 0;
 	QStringList extraCopies;
 };
 
@@ -78,13 +88,91 @@ TEST_CASE_METHOD(AppFixture, "Finding duplicate files selects all copies but the
 		names.sort();
 		return names;
 	};
+	const auto statusText = [this] { return window().findChild<QStatusBar*>()->findChild<QLabel*>()->text(); };
 	// The selection from before the search must not add the copies that are to be kept
 	rows->selectAll();
 
 	action("actionFind_duplicate_files_on_disk")->trigger();
-	CHECK_FALSE(progressBar->isHidden());
-	REQUIRE(waitUntil([progressBar] { return progressBar->isHidden(); }));
+	REQUIRE(waitUntil([&] { return statusText() == "Duplicate images found and selected: 3"; }));
+	CHECK(progressBar->isHidden());
 	CHECK(selectedImages() == QStringList{ "b", "d", "e" });
+
+	removeImages(selectedImages());
+	action("actionFind_duplicate_files_on_disk")->trigger();
+	CHECK(waitUntil([&] { return statusText() == "No duplicate images found"; }));
+	CHECK(progressBar->isHidden());
+}
+
+TEST_CASE_METHOD(AppFixture, "The progress of a search for duplicates is hidden when another list is loaded", "[duplicates]")
+{
+	addImages({ "a", "b" });
+	REQUIRE(changer().saveList(path("list.wil")));
+	const auto* progressBar = window().findChild<QProgressBar*>();
+	REQUIRE(progressBar);
+
+	action("actionFind_duplicate_files_on_disk")->trigger();
+	QMetaObject::invokeMethod(&window(), "showDuplicateSearchProgress", Q_ARG(size_t, 1), Q_ARG(size_t, 2));
+	REQUIRE_FALSE(progressBar->isHidden());
+	REQUIRE(changer().loadList(path("list.wil")));
+	CHECK(progressBar->isHidden());
+}
+
+TEST_CASE_METHOD(DuplicateSearchFixture, "Only files of the same size are compared", "[duplicates]")
+{
+	addImages({ "a", "b", "resized since it was added" });
+	REQUIRE(QFile::resize(imagePath("resized since it was added"), 5000));
+
+	size_t numCompared = 0;
+	QObject::connect(&*search, &DuplicateFileSearch::progress, &*search, [&numCompared](size_t, size_t numFiles) { numCompared = numFiles; });
+	search->start();
+	REQUIRE(waitUntilFinished());
+	CHECK(numCompared == 2);
+	CHECK(extraCopies == QStringList{ "b" });
+}
+
+TEST_CASE_METHOD(DuplicateSearchFixture, "Symbolic links are compared by the files they lead to", "[duplicates]")
+{
+	addImages({ "target1", "copy of target1" });
+	addImages({ "target2" }, QSize(9, 9));
+	std::error_code error;
+	for (const char* number : { "1", "2" })
+	{
+		const auto filePath = [&](const QString& name) { return QFileInfo(imagePath(name + number)).filesystemFilePath(); };
+		std::filesystem::create_symlink(filePath("target"), filePath("link"), error);
+		if (error)
+		{
+			WARN("Not tested: cannot create symbolic links: " << error.message());
+			return;
+		}
+	}
+	removeImages({ "target1", "copy of target1", "target2" });
+	addImages({ "link1", "link2", "copy of target1" });
+
+	search->start();
+	REQUIRE(waitUntilFinished());
+	CHECK(extraCopies == QStringList{ "copy of target1" });
+}
+
+TEST_CASE_METHOD(DuplicateSearchFixture, "Files of the same size are compared to their last byte", "[duplicates]")
+{
+	// Several of the blocks in which the files are read, the last one incomplete
+	static constexpr qint64 Size = 2'500'000;
+	addImages({ "a", "same as a", "b", "same as b", "c" });
+	for (const char* name : { "a", "same as a", "b", "same as b", "c" })
+		REQUIRE(QFile::resize(imagePath(name), Size));
+	const auto writeByte = [this](const QString& name, qint64 position) {
+		QFile file(imagePath(name));
+		REQUIRE(file.open(QIODevice::ReadWrite));
+		REQUIRE(file.seek(position));
+		REQUIRE(file.write("x") == 1);
+	};
+	writeByte("b", Size - 1);
+	writeByte("same as b", Size - 1);
+	writeByte("c", 1'500'000);
+
+	search->start();
+	REQUIRE(waitUntilFinished());
+	CHECK(extraCopies == QStringList{ "same as a", "same as b" });
 }
 
 TEST_CASE_METHOD(DuplicateSearchFixture, "A search for duplicates in an empty list finishes", "[duplicates]")
@@ -173,8 +261,8 @@ TEST_CASE_METHOD(DuplicateSearchFixture, "Images can leave the list while it is 
 	addImages({ "a", "b", "c" });
 	SECTION("After their files were read")
 	{
-		QObject::connect(&*search, &DuplicateFileSearch::progress, &*search, [this](size_t numFilesRead, size_t) {
-			if (numFilesRead == 2)
+		QObject::connect(&*search, &DuplicateFileSearch::progress, &*search, [this](size_t numFilesCompared, size_t) {
+			if (numFilesCompared == 2)
 				removeImages({ "a", "b" });
 		});
 		search->start();
@@ -193,35 +281,34 @@ TEST_CASE_METHOD(DuplicateSearchFixture, "Images can leave the list while it is 
 
 TEST_CASE_METHOD(DuplicateSearchFixture, "Loading another list ends the search for duplicates", "[duplicates]")
 {
-	addImages({ "large", "a", "b" });
-	enlargeFile("large");
+	addLargeCopies();
+	addImages({ "a", "b" }, QSize(9, 9));
 	REQUIRE(changer().saveList(path("list.wil")));
 
-	startReadingLargeFile();
+	startComparingLargeFiles();
 	REQUIRE(changer().loadList(path("list.wil")));
-	CHECK(numFinished == 1);
-	CHECK(extraCopies.isEmpty());
+	CHECK(numCancelled == 1);
+	CHECK(numFinished == 0);
 
 	// Nothing that the first search has left behind may affect the next one
 	int numProgressReports = 0;
 	QObject::connect(&*search, &DuplicateFileSearch::progress, &*search, [&numProgressReports] { ++numProgressReports; });
 	search->start();
-	REQUIRE(waitUntil([this] { return numFinished == 2; }));
+	REQUIRE(waitUntilFinished());
 	QCoreApplication::processEvents();
-	CHECK(numFinished == 2);
-	CHECK(numProgressReports == 4); // 0 to 3 files read
-	CHECK(extraCopies == QStringList{ "b" });
+	CHECK(numFinished == 1);
+	CHECK(numProgressReports == 5); // 0 to 4 files compared
+	CHECK(extraCopies == QStringList{ "b", "large2" });
 }
 
 TEST_CASE_METHOD(DuplicateSearchFixture, "A file is deleted while the search for duplicates reads it", "[duplicates][deletion]")
 {
-	addImages({ "large" });
-	enlargeFile("large");
+	addLargeCopies();
 	addImages({ "a", "b" }, QSize(9, 9));
 
-	startReadingLargeFile();
-	CHECK(changer().deleteImagesFromDisk({ idOf("large") }, DeletionMode::Permanent).empty());
-	CHECK_FALSE(QFile::exists(imagePath("large")));
+	startComparingLargeFiles();
+	CHECK(changer().deleteImagesFromDisk({ idOf("large1") }, DeletionMode::Permanent).empty());
+	CHECK_FALSE(QFile::exists(imagePath("large1")));
 
 	REQUIRE(waitUntilFinished());
 	CHECK(extraCopies == QStringList{ "b" });
@@ -242,27 +329,25 @@ TEST_CASE_METHOD(DuplicateSearchFixture, "The search for duplicates opens no fil
 	} watcher;
 	changer().addSubscriber(&watcher);
 
-	addImages({ "large" });
-	enlargeFile("large");
+	addLargeCopies();
 	addImages({ "a", "b" }, QSize(9, 9));
+	const std::vector<ImageId> largeIds{ idOf("large1"), idOf("large2") };
 
 	SECTION("When it is started during the deletion")
 	{
 		watcher.duringDeletion = [this] { search->start(); };
-		CHECK(changer().deleteImagesFromDisk({ idOf("large") }, DeletionMode::Permanent).empty());
+		CHECK(changer().deleteImagesFromDisk(largeIds, DeletionMode::Permanent).empty());
 	}
 	SECTION("When another deletion has ended during the deletion")
 	{
-		addImages({ "large2" });
-		enlargeFile("large2");
-		startReadingLargeFile();
+		startComparingLargeFiles();
 		watcher.duringDeletion = [this] {
 			CHECK(changer().deleteImagesFromDisk({ idOf("a") }, DeletionMode::Permanent).empty());
 		};
-		const std::vector<ImageId> largeIds{ idOf("large"), idOf("large2") };
 		CHECK(changer().deleteImagesFromDisk(largeIds, DeletionMode::Permanent).empty());
 	}
-	CHECK_FALSE(listedImages().contains("large"));
+	CHECK_FALSE(listedImages().contains("large1"));
+	CHECK_FALSE(listedImages().contains("large2"));
 	CHECK(waitUntilFinished());
 	changer().removeSubscriber(&watcher);
 }
@@ -292,9 +377,8 @@ TEST_CASE_METHOD(DuplicateSearchFixture, "Results are only reported after a dele
 
 TEST_CASE_METHOD(DuplicateSearchFixture, "Destroying a running search for duplicates is safe", "[duplicates]")
 {
-	addImages({ "large", "a" });
-	enlargeFile("large");
-	startReadingLargeFile();
+	addLargeCopies();
+	startComparingLargeFiles();
 	search.reset();
 	QCoreApplication::processEvents();
 	CHECK(numFinished == 0);
