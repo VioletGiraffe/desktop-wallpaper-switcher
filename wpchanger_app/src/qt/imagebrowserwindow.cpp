@@ -1,5 +1,6 @@
 #include "imagebrowserwindow.h"
 #include "imagedeletion.h"
+#include "qtcore_helpers/displayformatting.hpp"
 #include "utils/filemanager.h"
 #include "utils/imagescaling.h"
 #include "utils/painterutils.h"
@@ -305,12 +306,12 @@ void ImageBrowserWindow::showContextMenu(const QPoint &pos)
 	QAction * setAsWallpaper = menu.addAction("Set as Wallpaper");
 	QAction * openInFileManager = menu.addAction(revealInFileManagerActionText());
 	menu.addSeparator();
-	QAction * moveToTrash = menu.addAction("Move to Trash");
+	QAction * moveToTrash = menu.addAction("Move to " + trashName());
 
 	QAction * selectedItem = menu.exec(globalPos);
 	if (selectedItem == moveToTrash)
 	{
-		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to move the selected image(s) to Trash?", QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes)
+		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to move the selected image(s) to the " + trashName() + "?", QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes)
 			moveImagesToTrashInteractive(_wpChanger, imageIds, this);
 	}
 	else if (selectedItem == setAsWallpaper)
@@ -321,12 +322,8 @@ void ImageBrowserWindow::showContextMenu(const QPoint &pos)
 	else if (selectedItem == openInFileManager)
 	{
 		if (_wpChanger.containsImage(clickedImageId))
-		{
-			const Image& image = _wpChanger.image(clickedImageId);
 			// NoFollow: a tile shows the path of a link, not that of its target
-			if (!revealInFileManager(image.imageFilePath(), LinkHandling::NoFollow) && !openFolderInFileManager(image.imageFileFolder()))
-				QMessageBox::warning(this, "Folder not found", "This folder was not found:\n\n" + QDir::toNativeSeparators(image.imageFileFolder()));
-		}
+			revealInFileManagerInteractive(_wpChanger.image(clickedImageId).imageFilePath(), this, LinkHandling::NoFollow);
 	}
 }
 

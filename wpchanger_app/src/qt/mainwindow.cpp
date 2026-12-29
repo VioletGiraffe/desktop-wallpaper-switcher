@@ -11,6 +11,7 @@
 #include "theme.h"
 #include "assert/advanced_assert.h"
 #include "logger/scopedapplicationlog.h"
+#include "qtcore_helpers/displayformatting.hpp"
 #include "timing/ctimeelapsed.h"
 #include "utils/filemanager.h"
 #include "widgets/cpersistenceenabler.h"
@@ -174,6 +175,9 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	});
 	connect(ui->actionReport_a_Bug, &QAction::triggered, this, &MainWindow::reportBug);
 	connect(ui->action_About, &QAction::triggered, this, &MainWindow::onActionAboutTriggered);
+
+	for (QAction* action : { ui->actionDelete_Current_Wallpaper_From_Disk, ui->actionDelete_Current_Wallpaper_And_Switch_To_Next })
+		action->setText(action->text().arg(trashName()));
 
 	ui->actionPrevious_Wallpaper->setIcon(themeIcon("previous"));
 	ui->actionNext_wallpaper->setIcon(themeIcon("next"));
@@ -622,14 +626,14 @@ void MainWindow::showImageListContextMenu(const QPoint& pos)
 	const QPoint globalPos = ui->_imageList->viewport()->mapToGlobal(pos);
 
 	QMenu menu;
-	QAction * moveToTrash       = menu.addAction("Move to Trash");
+	QAction * moveToTrash       = menu.addAction("Move to " + trashName());
 	QAction * view              = menu.addAction("View");
 	QAction * openInFileManager = menu.addAction(revealInFileManagerActionText());
 
 	QAction * selectedItem = menu.exec(globalPos);
 	if (selectedItem == moveToTrash)
 	{
-		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to move the selected image(s) to Trash?", QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
+		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to move the selected image(s) to the " + trashName() + "?", QMessageBox::Ok | QMessageBox::Cancel) == QMessageBox::Ok)
 			moveImagesToTrashInteractive(_wpChanger, imageIds, this);
 	}
 	else if (selectedItem == view)
@@ -640,12 +644,8 @@ void MainWindow::showImageListContextMenu(const QPoint& pos)
 	else if (selectedItem == openInFileManager)
 	{
 		if (_wpChanger.containsImage(clickedImageId))
-		{
-			const Image& image = _wpChanger.image(clickedImageId);
 			// NoFollow: the list shows the folder of a link, not that of its target
-			if (!revealInFileManager(image.imageFilePath(), LinkHandling::NoFollow) && !openFolderInFileManager(image.imageFileFolder()))
-				QMessageBox::warning(this, "Folder not found", "This folder was not found:\n\n" + QDir::toNativeSeparators(image.imageFileFolder()));
-		}
+			revealInFileManagerInteractive(_wpChanger.image(clickedImageId).imageFilePath(), this, LinkHandling::NoFollow);
 	}
 	else if (selectedItem)
 	{

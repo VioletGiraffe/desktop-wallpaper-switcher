@@ -465,7 +465,7 @@
   </action>
   <action name="actionDelete_Current_Wallpaper_From_Disk">
    <property name="text">
-    <string>Move &amp;Current Wallpaper to Trash</string>
+    <string>Move &amp;Current Wallpaper to %1</string>
    </property>
   </action>
   <action name="actionNext_wallpaper">
@@ -511,7 +511,7 @@
   </action>
   <action name="actionDelete_Current_Wallpaper_And_Switch_To_Next">
    <property name="text">
-    <string>Move Current Wallpaper to Trash and Switch to Next</string>
+    <string>Move Current Wallpaper to %1 and Switch to Next</string>
    </property>
   </action>
  </widget>

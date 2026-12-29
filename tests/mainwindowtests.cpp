@@ -7,6 +7,7 @@
 
 #include "logger/cloggerinterface.h"
 #include "logger/scopedapplicationlog.h"
+#include "qtcore_helpers/displayformatting.hpp"
 
 DISABLE_COMPILER_WARNINGS
 #include <QApplication>
@@ -292,7 +293,7 @@ TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to
 	REQUIRE(missingRows.size() == 1);
 	missingRows.front()->setSelected(true);
 
-	chooseInNextMenu("Move to Trash");
+	chooseInNextMenu("Move to " + trashName());
 	dialogs.setCallbackDuringMessageBox([rows] { rows->selectAll(); });
 	dialogs.answer({ QMessageBox::Ok, QMessageBox::Ok });
 	QMetaObject::invokeMethod(&window(), "showImageListContextMenu", Q_ARG(QPoint, QPoint(5, 5)));
@@ -300,6 +301,12 @@ TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to
 	CHECK(rows->selectedItems().size() == 2);
 	CHECK(dialogs.takeNumMessageBoxes() == 2); // The question, and the message about the missing file
 	CHECK(listedImages() == QStringList{ "missing", "other" });
+}
+
+TEST_CASE_METHOD(AppFixture, "The actions that delete the current wallpaper name the trash as the system does", "[window][deletion]")
+{
+	CHECK(action("actionDelete_Current_Wallpaper_From_Disk")->text() == "Move &Current Wallpaper to " + trashName());
+	CHECK(action("actionDelete_Current_Wallpaper_And_Switch_To_Next")->text() == "Move Current Wallpaper to " + trashName() + " and Switch to Next");
 }
 
 TEST_CASE_METHOD(AppFixture, "Open in Explorer reports a folder that no longer exists", "[window]")

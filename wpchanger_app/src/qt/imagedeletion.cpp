@@ -1,5 +1,6 @@
 #include "imagedeletion.h"
 #include "wallpaperchanger.h"
+#include "qtcore_helpers/displayformatting.hpp"
 #include "utils/scoped_cursor.h"
 
 DISABLE_COMPILER_WARNINGS
@@ -44,8 +45,8 @@ void moveImagesToTrashInteractive(WallpaperChanger& wpChanger, const std::vector
 	if (notTrashedIds.empty())
 		return;
 
-	const QString question = "These images could not be moved to Trash:\n\n" + pathListForMessage(wpChanger, notTrashedIds) + "\n\nDelete them permanently?";
-	if (QMessageBox::warning(dialogParent, "Could not move to Trash", question, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+	const QString question = "These images could not be moved to the " + trashName() + ":\n\n" + pathListForMessage(wpChanger, notTrashedIds) + "\n\nDelete them permanently?";
+	if (QMessageBox::warning(dialogParent, "Could not move to the " + trashName(), question, QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
 		return;
 
 	const std::vector<ImageId> notDeletedIds = deleteWithWaitCursor(wpChanger, notTrashedIds, DeletionMode::Permanent);
