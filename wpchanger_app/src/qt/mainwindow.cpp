@@ -50,6 +50,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <utility>
@@ -457,14 +458,24 @@ void MainWindow::searchByFilename(QString name)
 // Show the files that are in the list more than once in their own window
 void MainWindow::findDuplicateEntries()
 {
-	std::map<QString, DuplicateSet> entriesByPath;
+	// The entries of each file. By file name, because isSameFile() is slow: only files of the same name are compared.
+	std::map<QString, std::vector<DuplicateSet>> filesByName;
 	for (const auto& [id, image] : _wpChanger.images())
-		entriesByPath[image.imageFilePath()].push_back({ .path = image.imageFilePath(), .size = image.params()._fileSize, .modified = {}, .imageIds = { id } });
+	{
+		const DuplicateFile entry{ .path = image.imageFilePath(), .size = image.params()._fileSize, .modified = {}, .imageIds = { id } };
+		std::vector<DuplicateSet>& files = filesByName[image.imageFileName().toCaseFolded()];
+		const auto sameFile = std::ranges::find_if(files, [&entry](const DuplicateSet& entries) { return isSameFile(entries.front().path, entry.path); });
+		if (sameFile != files.end())
+			sameFile->push_back(entry);
+		else
+			files.push_back(DuplicateSet{ entry });
+	}
 
 	std::vector<DuplicateSet> repeatedEntries;
-	for (auto& [path, entries] : entriesByPath)
-		if (entries.size() > 1)
-			repeatedEntries.push_back(std::move(entries));
+	for (auto& [name, files] : filesByName)
+		for (DuplicateSet& entries : files)
+			if (entries.size() > 1)
+				repeatedEntries.push_back(std::move(entries));
 
 	setStatusBarMessage(repeatedEntries.empty() ? "No duplicate list entries found" : "");
 	if (!repeatedEntries.empty())

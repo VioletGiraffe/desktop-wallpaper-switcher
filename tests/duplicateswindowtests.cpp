@@ -190,6 +190,32 @@ TEST_CASE_METHOD(DuplicatesWindowFixture, "Files that are in the list more than 
 	CHECK(child<QPushButton>("_keepRuleButton")->isVisible());
 }
 
+TEST_CASE_METHOD(DuplicatesWindowFixture, "A file that is in the list under different paths counts as a duplicate entry", "[duplicateswindow]")
+{
+	addCopies({ "a", "sorted/a" }, 10); // The same name in another folder is another file
+	action("actionFind_duplicate_list_entries")->trigger();
+	CHECK_FALSE(duplicatesWindow()->isVisible());
+
+	REQUIRE(changer().addImage(path("sorted/../a.png")));
+#ifdef Q_OS_WIN
+	REQUIRE(changer().addImage(path("SORTED/A.PNG")));
+	const int numSets = 2;
+#else
+	const int numSets = 1;
+#endif
+	action("actionFind_duplicate_list_entries")->trigger();
+	REQUIRE(duplicatesWindow()->isVisible());
+	REQUIRE(sets()->topLevelItemCount() == numSets);
+	CHECK(files(0) == QStringList{ "a*", "a" });
+
+	click("_removeFromListButton");
+	CHECK(listedImages() == QStringList{ "a", "a" });
+	CHECK(imageAt(0).imageFilePath() == imagePath("a"));
+	CHECK(imageAt(1).imageFilePath() == imagePath("sorted/a"));
+	CHECK(QFile::exists(imagePath("a")));
+	CHECK(QFile::exists(imagePath("sorted/a")));
+}
+
 TEST_CASE_METHOD(DuplicatesWindowFixture, "Exactly one file of a set is kept whatever the user clicks", "[duplicateswindow]")
 {
 	addCopies({ "a1", "a2", "a3" }, 10);

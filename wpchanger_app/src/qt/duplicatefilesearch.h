@@ -20,6 +20,9 @@ struct DuplicateFile
 	std::vector<ImageId> imageIds; // Several if the list has the same file more than once
 };
 
+// Two paths can lead to the same file, such as with other letter case or through a mapped drive. Accesses the disk if they are not equal.
+bool isSameFile(const QString& pathA, const QString& pathB);
+
 // False if the file was edited or replaced since the search, or no longer exists
 bool isUnchangedSinceSearch(const DuplicateFile& file);
 

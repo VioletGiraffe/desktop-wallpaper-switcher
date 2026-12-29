@@ -27,14 +27,13 @@ bool isUnchangedSinceSearch(const DuplicateFile& file)
 	return info.isFile() && info.size() == file.size && info.lastModified() == file.modified;
 }
 
-namespace {
-
-// Two paths can lead to the same file, such as with other letter case or through a mapped drive
-bool isSameFile(const DuplicateFile& a, const DuplicateFile& b)
+bool isSameFile(const QString& pathA, const QString& pathB)
 {
 	std::error_code error;
-	return std::filesystem::equivalent(QFileInfo(a.path).filesystemFilePath(), QFileInfo(b.path).filesystemFilePath(), error);
+	return pathA == pathB || std::filesystem::equivalent(QFileInfo(pathA).filesystemFilePath(), QFileInfo(pathB).filesystemFilePath(), error);
 }
+
+namespace {
 
 class FileComparer
 {
@@ -136,7 +135,7 @@ static std::vector<DuplicateSet> findDuplicateSets(const std::vector<ListedImage
 
 			if (copies == filesByContents.end())
 				filesByContents.push_back({ file });
-			else if (const auto sameFile = std::ranges::find_if(*copies, [&](const DuplicateFile& other) { return isSameFile(other, file); }); sameFile != copies->end())
+			else if (const auto sameFile = std::ranges::find_if(*copies, [&](const DuplicateFile& other) { return isSameFile(other.path, file.path); }); sameFile != copies->end())
 				sameFile->imageIds.insert(sameFile->imageIds.end(), file.imageIds.begin(), file.imageIds.end());
 			else
 				copies->push_back(file);
