@@ -47,8 +47,8 @@ private slots:
 	void search();
 	// Search the list by given filename pattern
 	void searchByFilename(QString name);
-	// Select duplicate entries in the list
-	void selectDuplicateEntries();
+	// Show the files that are in the list more than once in their own window
+	void findDuplicateEntries();
 	// Find duplicate files on disk and show them in their own window
 	void findDuplicateFiles();
 	// Remove non-existent images from list
@@ -119,8 +119,6 @@ private slots:
 	void switchingStateChanged(bool active) override;
 
 private:
-	// Replaces the selection: an image that was already selected may be the one to keep when the user deletes the selected ones
-	void selectOnly(const std::vector<ImageId>& imageIds);
 	// Moves the image's row to the middle of the list, or as near to it as possible. The selection stays.
 	void scrollListToImage(ImageId id);
 

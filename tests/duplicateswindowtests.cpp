@@ -101,6 +101,7 @@ TEST_CASE_METHOD(DuplicatesWindowFixture, "The duplicates window shows the sets 
 
 	findDuplicates();
 	REQUIRE(duplicatesWindow()->isVisible());
+	CHECK(action("actionFind_duplicate_list_entries")->isEnabled());
 	REQUIRE(sets()->topLevelItemCount() == 2);
 	CHECK(files(0) == QStringList{ "b1*", "b2" });
 	CHECK(files(1) == QStringList{ "a1*", "a2", "a3" });
@@ -123,6 +124,45 @@ TEST_CASE_METHOD(DuplicatesWindowFixture, "Without duplicates the status bar say
 	findDuplicates();
 	CHECK(statusText() == "No duplicate images found");
 	CHECK_FALSE(duplicatesWindow()->isVisible());
+}
+
+TEST_CASE_METHOD(DuplicatesWindowFixture, "Files that are in the list more than once are shown with the display modes of their entries", "[duplicateswindow]")
+{
+	addCopies({ "a", "copy of a" }, 10);
+	action("actionFind_duplicate_list_entries")->trigger();
+	CHECK_FALSE(duplicatesWindow()->isVisible());
+	CHECK(statusText() == "No duplicate list entries found");
+
+	addImages({ "b", "a", "b", "b" });
+	const ImageId firstEntryOfB = idAt(2), secondEntryOfB = idAt(4);
+	changer().setStretchMode(secondEntryOfB, STRETCHED);
+	REQUIRE(QFile::remove(imagePath("a"))); // Also works for a missing file
+	action("actionFind_duplicate_list_entries")->trigger();
+	REQUIRE(duplicatesWindow()->isVisible());
+	CHECK(statusText().isEmpty());
+	REQUIRE(sets()->topLevelItemCount() == 2);
+	CHECK(files(0) == QStringList{ "a*", "a" });
+	CHECK(files(1) == QStringList{ "b*", "b", "b" });
+	CHECK(set(1)->text(0).endsWith("3 entries"));
+	CHECK(set(1)->child(0)->text(2) == "Fit");
+	CHECK(set(1)->child(1)->text(2) == "Stretch");
+	// Every entry has the same file, so none may be deleted
+	CHECK_FALSE(child<QPushButton>("_moveToTrashButton")->isVisible());
+	CHECK_FALSE(child<QPushButton>("_keepRuleButton")->isVisible());
+
+	set(1)->child(1)->setCheckState(0, Qt::Checked);
+	click("_removeFromListButton");
+	CHECK_FALSE(duplicatesWindow()->isVisible());
+	CHECK(listedImages() == QStringList{ "a", "copy of a", "b" });
+	CHECK(changer().containsImage(secondEntryOfB));
+	CHECK_FALSE(changer().containsImage(firstEntryOfB));
+
+	// The window shows files again
+	addCopies({ "c1", "c2" }, 20);
+	findDuplicates();
+	REQUIRE(duplicatesWindow()->isVisible());
+	CHECK(child<QPushButton>("_moveToTrashButton")->isVisible());
+	CHECK(child<QPushButton>("_keepRuleButton")->isVisible());
 }
 
 TEST_CASE_METHOD(DuplicatesWindowFixture, "Exactly one file of a set is kept whatever the user clicks", "[duplicateswindow]")
@@ -307,7 +347,7 @@ TEST_CASE_METHOD(DuplicatesWindowFixture, "The duplicates window opens without d
 	// Quadratic time would be a minute or so
 	QElapsedTimer timer;
 	timer.start();
-	duplicatesWindow()->showSets(manySets);
+	duplicatesWindow()->showDuplicateFiles(manySets);
 	QCoreApplication::processEvents();
 	CHECK(timer.elapsed() < 5000);
 	CHECK(sets()->topLevelItemCount() == 1000);

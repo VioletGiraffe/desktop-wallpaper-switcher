@@ -7,6 +7,7 @@
 
 DISABLE_COMPILER_WARNINGS
 #include <QDialog>
+#include <QString>
 RESTORE_COMPILER_WARNINGS
 
 #include <functional>
@@ -19,7 +20,8 @@ namespace Ui {
 class DuplicatesWindow;
 }
 
-// Shows sets of duplicate files. The user chooses one file to keep in each set, and removes the others.
+// Shows sets of duplicate files, or files that are in the list more than once. The user chooses one file or list entry to keep in each set,
+// and removes the others.
 class DuplicatesWindow : public QDialog, private WallpaperWatcher
 {
 public:
@@ -27,13 +29,18 @@ public:
 	explicit DuplicatesWindow(WallpaperChanger& wpChanger, QWidget* parent = nullptr);
 	~DuplicatesWindow() override;
 
-	// Opens the window. All images must be in the list.
-	void showSets(const std::vector<DuplicateSet>& sets);
+	// Both open the window. All images must be in the list.
+	void showDuplicateFiles(const std::vector<DuplicateSet>& sets);
+	// A set has the entries of one file here, each as a DuplicateFile of its own. They can only be removed from the list, not deleted.
+	void showRepeatedEntries(const std::vector<DuplicateSet>& sets);
 
 	// However the window is closed. The sets only exist while it is open.
 	void done(int result) override;
 
 private:
+	enum class Contents { DuplicateFiles, RepeatedEntries };
+	void showSets(const std::vector<DuplicateSet>& sets, Contents contents);
+
 	// Remove the images that left the list
 	void listChanged() override;
 	void listCleared() override;
@@ -46,7 +53,8 @@ private:
 	// fileToKeep: returns an index in the set, or -1 to untick the set. A set that the user has unticked stays so.
 	void chooseFilesToKeep(const std::function<int(const std::vector<const DuplicateFile*>& files)>& fileToKeep);
 
-	// remove: gets the images of all files in the ticked sets except the files to keep. Skips a set if one of its files has changed since the search.
+	// remove: gets the images of everything in the ticked sets except what to keep.
+	// Skips a set of duplicate files if one of them has changed since the search.
 	void removeExtraCopies(const std::function<void(const std::vector<ImageId>& imageIds)>& remove);
 	void removeFromList();
 	void moveToTrash();
@@ -55,6 +63,7 @@ private:
 
 	void showContextMenu(const QPoint& pos);
 	void updateSummary();
+	QString setDescription(const QTreeWidgetItem* set) const;
 
 	// Null if there is none
 	QTreeWidgetItem* setWithPreviewOf(ImageId imageId) const;
@@ -63,6 +72,7 @@ private:
 private:
 	WallpaperChanger& _wpChanger;
 	Ui::DuplicatesWindow* ui;
+	Contents _contents = Contents::DuplicateFiles;
 	bool _removing = false; // Moving files to Trash can process window messages, so another click can arrive meanwhile
 	ThumbnailLoader _thumbnailLoader;
 };

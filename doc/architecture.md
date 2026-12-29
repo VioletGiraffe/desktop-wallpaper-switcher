@@ -27,7 +27,8 @@ tests the app on Windows and macOS. The Linux build is untested since the move t
 - `ImageBrowserWindow` - a tile with a thumbnail for every image. The tiles and thumbnails exist only while the window is open.
 - `ThumbnailLoader` - decodes thumbnails for the window that owns it, only for the images in view, at their final size in screen pixels.
   Keeps them up to a limit that the window sets.
-- `DuplicatesWindow` - shows the sets that `DuplicateFileSearch` has found. The user keeps one file of each and removes the others.
+- `DuplicatesWindow` - shows the sets that `DuplicateFileSearch` has found, or the files that are in the list more than once. The user keeps one
+  file or entry of each set and removes the others.
 - `DuplicateFileSearch` - finds different files with the same contents. Compares only files of the same size, byte by byte.
 - `moveImagesToTrashInteractive()` - every deletion the user asks for goes through it.
 - `ScopedApplicationLog` (qtutils) - keeps Qt messages and failed assertions in memory, for Help > Report a Bug. Nothing is written to disk.

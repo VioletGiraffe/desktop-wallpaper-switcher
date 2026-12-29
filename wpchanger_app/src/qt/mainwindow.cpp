@@ -50,8 +50,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QTimer>
 RESTORE_COMPILER_WARNINGS
 
+#include <map>
 #include <optional>
-#include <set>
 #include <utility>
 #include <vector>
 
@@ -160,7 +160,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(ui->actionSettings, &QAction::triggered, this, &MainWindow::openSettings);
 	connect(ui->actionSearch_images_by_file_name, &QAction::triggered, this, &MainWindow::search);
 	connect(ui->actionFind_duplicate_files_on_disk, &QAction::triggered, this, &MainWindow::findDuplicateFiles);
-	connect(ui->actionFind_duplicate_list_entries, &QAction::triggered, this, &MainWindow::selectDuplicateEntries);
+	connect(ui->actionFind_duplicate_list_entries, &QAction::triggered, this, &MainWindow::findDuplicateEntries);
 	connect(ui->actionRemove_Non_Existent_Entries, &QAction::triggered, this, &MainWindow::removeNonExistingEntries);
 	connect(ui->actionExit, &QAction::triggered, this, &MainWindow::exitApp);
 	qApp->installEventFilter(this); // For QEvent::Quit
@@ -236,11 +236,15 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::progress, this, &MainWindow::showDuplicateSearchProgress);
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<DuplicateSet>& sets) {
 		_progressBar.setVisible(false);
+		ui->actionFind_duplicate_list_entries->setEnabled(true);
 		setStatusBarMessage(sets.empty() ? "No duplicate images found" : "");
 		if (!sets.empty())
-			_duplicatesWindow.showSets(sets);
+			_duplicatesWindow.showDuplicateFiles(sets);
 	});
-	connect(&_duplicateFileSearch, &DuplicateFileSearch::cancelled, &_progressBar, &QWidget::hide);
+	connect(&_duplicateFileSearch, &DuplicateFileSearch::cancelled, this, [this] {
+		_progressBar.setVisible(false);
+		ui->actionFind_duplicate_list_entries->setEnabled(true);
+	});
 }
 
 MainWindow::~MainWindow()
@@ -445,22 +449,28 @@ void MainWindow::searchByFilename(QString name)
 	}
 }
 
-// Select duplicate entries in the list
-void MainWindow::selectDuplicateEntries()
+// Show the files that are in the list more than once in their own window
+void MainWindow::findDuplicateEntries()
 {
-	std::set<QString> paths;
-	std::vector<ImageId> repeatedEntries;
+	std::map<QString, DuplicateSet> entriesByPath;
 	for (const auto& [id, image] : _wpChanger.images())
-		if (!paths.insert(image.imageFilePath()).second)
-			repeatedEntries.push_back(id);
+		entriesByPath[image.imageFilePath()].push_back({ .path = image.imageFilePath(), .size = image.params()._fileSize, .modified = {}, .imageIds = { id } });
 
-	selectOnly(repeatedEntries);
+	std::vector<DuplicateSet> repeatedEntries;
+	for (auto& [path, entries] : entriesByPath)
+		if (entries.size() > 1)
+			repeatedEntries.push_back(std::move(entries));
+
+	setStatusBarMessage(repeatedEntries.empty() ? "No duplicate list entries found" : "");
+	if (!repeatedEntries.empty())
+		_duplicatesWindow.showRepeatedEntries(repeatedEntries);
 }
 
 // Find duplicate files on disk and show them in their own window
 void MainWindow::findDuplicateFiles()
 {
 	setStatusBarMessage("Searching for duplicate images...");
+	ui->actionFind_duplicate_list_entries->setEnabled(false); // Uses the same window: the result would replace its contents
 	_duplicateFileSearch.start();
 }
 
@@ -800,14 +810,6 @@ void MainWindow::showDuplicateSearchProgress(size_t numFilesCompared, size_t num
 	_progressBar.setValue(static_cast<int>(100 * numFilesCompared / numFiles));
 	_progressBar.setFormat(QString("Comparing files (%1/%2)... %p%").arg(numFilesCompared).arg(numFiles));
 	_progressBar.setVisible(true);
-}
-
-void MainWindow::selectOnly(const std::vector<ImageId>& imageIds)
-{
-	ui->_imageList->clearSelection();
-	for (const ImageId id : imageIds)
-		if (const auto item = _imageListWidgetItems.find(id); item != _imageListWidgetItems.end())
-			item->second->setSelected(true);
 }
 
 void MainWindow::removeSelectedImages()

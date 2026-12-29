@@ -1,5 +1,7 @@
 #include "duplicateswindow.h"
 #include "imagedeletion.h"
+#include "imagelist/qtimagelistitem.h"
+#include "assert/advanced_assert.h"
 #include "qtcore_helpers/displayformatting.hpp"
 #include "theme/colorutils.h"
 #include "utils/filemanager.h"
@@ -40,7 +42,7 @@ RESTORE_COMPILER_WARNINGS
 
 namespace {
 
-enum Column { NameColumn, FolderColumn, ModifiedColumn };
+enum Column { FileColumn, LocationColumn, DetailColumn }; // Detail: the modification time of a file, or the display mode of a list entry
 constexpr int UntickedByUserRole = Qt::UserRole; // bool, of a set
 
 constexpr QSize PreviewSize(160, 90);
@@ -49,23 +51,23 @@ constexpr qsizetype PreviewCacheSize = 64 * 1024 * 1024; // More than the sets i
 class FileItem final : public QTreeWidgetItem
 {
 public:
-	FileItem(QTreeWidgetItem* set, const DuplicateFile& duplicateFile) :
+	FileItem(QTreeWidgetItem* set, const DuplicateFile& duplicateFile, const QString& detail) :
 		QTreeWidgetItem(set),
 		file(duplicateFile)
 	{
 		const QFileInfo info(file.path);
-		setText(NameColumn, info.fileName());
-		setText(FolderColumn, QDir::toNativeSeparators(info.path()));
-		setText(ModifiedColumn, QLocale().toString(file.modified, QLocale::ShortFormat));
-		for (const int column : { NameColumn, FolderColumn }) // The columns cut long texts
+		setText(FileColumn, info.fileName());
+		setText(LocationColumn, QDir::toNativeSeparators(info.path()));
+		setText(DetailColumn, detail);
+		for (const int column : { FileColumn, LocationColumn }) // The columns cut long texts
 			setToolTip(column, QDir::toNativeSeparators(file.path));
-		setCheckState(NameColumn, Qt::Unchecked);
+		setCheckState(FileColumn, Qt::Unchecked);
 	}
 
 	DuplicateFile file;
 };
 
-// The top-level items are the sets, ticked if the buttons act on them. Their children are the files, and the one to keep is checked.
+// The top-level items are the sets, ticked if the buttons act on them. Their children are the files or list entries, and the one to keep is checked.
 FileItem* fileAt(const QTreeWidgetItem* set, int index)
 {
 	return static_cast<FileItem*>(set->child(index));
@@ -73,7 +75,7 @@ FileItem* fileAt(const QTreeWidgetItem* set, int index)
 
 bool isChecked(const QTreeWidgetItem* item)
 {
-	return item->checkState(NameColumn) == Qt::Checked;
+	return item->checkState(FileColumn) == Qt::Checked;
 }
 
 int indexOfFileToKeep(const QTreeWidgetItem* set)
@@ -88,18 +90,12 @@ int indexOfFileToKeep(const QTreeWidgetItem* set)
 void keepOnly(QTreeWidgetItem* set, int fileIndex)
 {
 	for (int i = 0; i < set->childCount(); ++i)
-		set->child(i)->setCheckState(NameColumn, i == fileIndex ? Qt::Checked : Qt::Unchecked);
+		set->child(i)->setCheckState(FileColumn, i == fileIndex ? Qt::Checked : Qt::Unchecked);
 }
 
 ImageId previewImageId(const QTreeWidgetItem* set)
 {
 	return fileAt(set, 0)->file.imageIds.front();
-}
-
-QString setDescription(const QTreeWidgetItem* set, const Image& image)
-{
-	return QString("%1x%2, %3, %4 files").arg(image.params()._width).arg(image.params()._height)
-		.arg(fileSizeToString(uint64_t(fileAt(set, 0)->file.size))).arg(set->childCount());
 }
 
 bool isInFolder(const QString& filePath, const QString& folder)
@@ -144,7 +140,7 @@ public:
 			painter->setPen(cell.palette.color(cell.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text));
 			paintThumbnail(*painter, style->subElementRect(QStyle::SE_ItemViewItemDecoration, &cell, cell.widget), _preview(index));
 		}
-		else if (index.column() == NameColumn)
+		else if (index.column() == FileColumn)
 		{
 			// Everything but the check mark
 			const QRect checkMark = style->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &cell, cell.widget);
@@ -212,8 +208,8 @@ DuplicatesWindow::DuplicatesWindow(WallpaperChanger& wpChanger, QWidget* parent)
 	enablePersistence(this, "DuplicatesWindow");
 
 	ui->_setList->setAllColumnsShowFocus(false); // The focus frame of a whole row is painted after the delegate, and would tint the preview
-	ui->_setList->header()->resizeSection(NameColumn, 320);
-	ui->_setList->header()->resizeSection(FolderColumn, 380);
+	ui->_setList->header()->resizeSection(FileColumn, 320);
+	ui->_setList->header()->resizeSection(LocationColumn, 380);
 	ui->_setList->setItemDelegate(new DuplicatesDelegate([this](const QModelIndex& set) {
 		return _thumbnailLoader.thumbnailOrRequest(previewImageId(ui->_setList->itemFromIndex(set)), PreviewSize, ui->_setList->devicePixelRatioF());
 	}, this));
@@ -247,19 +243,39 @@ DuplicatesWindow::~DuplicatesWindow()
 	delete ui;
 }
 
-void DuplicatesWindow::showSets(const std::vector<DuplicateSet>& sets)
+void DuplicatesWindow::showDuplicateFiles(const std::vector<DuplicateSet>& sets)
 {
+	showSets(sets, Contents::DuplicateFiles);
+}
+
+void DuplicatesWindow::showRepeatedEntries(const std::vector<DuplicateSet>& sets)
+{
+	showSets(sets, Contents::RepeatedEntries);
+}
+
+void DuplicatesWindow::showSets(const std::vector<DuplicateSet>& sets, Contents contents)
+{
+	_contents = contents;
+	const bool files = contents == Contents::DuplicateFiles;
+	setWindowTitle(files ? "Duplicate Images" : "Duplicate List Entries");
+	ui->_setList->headerItem()->setText(DetailColumn, files ? "Modified" : "Display Mode");
+	ui->_keepRuleButton->setVisible(files);
+	ui->_moveToTrashButton->setVisible(files); // The entries of a set all have the same file
+
 	{
 		const QSignalBlocker noItemSignals(ui->_setList);
 		ui->_setList->clear();
 		QList<QTreeWidgetItem*> items;
-		for (const DuplicateSet& files : sets)
+		for (const DuplicateSet& duplicates : sets)
 		{
 			auto* set = new QTreeWidgetItem;
-			for (const DuplicateFile& file : files)
-				new FileItem(set, file);
-			set->setText(NameColumn, setDescription(set, _wpChanger.image(previewImageId(set))));
-			set->setCheckState(NameColumn, Qt::Checked);
+			for (const DuplicateFile& file : duplicates)
+			{
+				new FileItem(set, file, files ? QLocale().toString(file.modified, QLocale::ShortFormat)
+					: displayModeName(displayModeOnThisSystem(_wpChanger.image(file.imageIds.front()).stretchMode())));
+			}
+			set->setText(FileColumn, setDescription(set));
+			set->setCheckState(FileColumn, Qt::Checked);
 			keepOnly(set, 0);
 			items.push_back(set);
 		}
@@ -311,7 +327,7 @@ void DuplicatesWindow::listChanged()
 			else if (set->childCount() != numFiles)
 			{
 				keepOnly(set, indexOfFileToKeep(set)); // The file to keep may be one of those that left the list
-				set->setText(NameColumn, setDescription(set, _wpChanger.image(previewImageId(set))));
+				set->setText(FileColumn, setDescription(set));
 			}
 		}
 	}
@@ -333,7 +349,7 @@ void DuplicatesWindow::onItemChanged(QTreeWidgetItem* item)
 	if (QTreeWidgetItem* set = item->parent())
 		keepOnly(set, set->indexOfChild(item)); // Also if the user has unchecked the file to keep: there always is one
 	else
-		item->setData(NameColumn, UntickedByUserRole, !isChecked(item));
+		item->setData(FileColumn, UntickedByUserRole, !isChecked(item));
 	updateSummary();
 }
 
@@ -374,7 +390,7 @@ void DuplicatesWindow::chooseFilesToKeep(const std::function<int(const std::vect
 				files.push_back(&fileAt(set, i)->file);
 
 			const int index = fileToKeep(files);
-			set->setCheckState(NameColumn, index >= 0 && !set->data(NameColumn, UntickedByUserRole).toBool() ? Qt::Checked : Qt::Unchecked);
+			set->setCheckState(FileColumn, index >= 0 && !set->data(FileColumn, UntickedByUserRole).toBool() ? Qt::Checked : Qt::Unchecked);
 			if (index >= 0)
 				keepOnly(set, index);
 		}
@@ -391,12 +407,15 @@ void DuplicatesWindow::removeExtraCopies(const std::function<void(const std::vec
 		if (!isChecked(set))
 			continue;
 
-		const size_t numChangedBefore = imagesOfChangedFiles.size();
-		for (int i = 0; i < set->childCount(); ++i)
-			if (const DuplicateFile& file = fileAt(set, i)->file; !isUnchangedSinceSearch(file))
-				imagesOfChangedFiles.push_back(file.imageIds.front());
-		if (imagesOfChangedFiles.size() > numChangedBefore)
-			continue;
+		if (_contents == Contents::DuplicateFiles)
+		{
+			const size_t numChangedBefore = imagesOfChangedFiles.size();
+			for (int i = 0; i < set->childCount(); ++i)
+				if (const DuplicateFile& file = fileAt(set, i)->file; !isUnchangedSinceSearch(file))
+					imagesOfChangedFiles.push_back(file.imageIds.front());
+			if (imagesOfChangedFiles.size() > numChangedBefore)
+				continue;
+		}
 
 		const int fileToKeep = indexOfFileToKeep(set);
 		for (int i = 0; i < set->childCount(); ++i)
@@ -424,6 +443,7 @@ void DuplicatesWindow::removeFromList()
 
 void DuplicatesWindow::moveToTrash()
 {
+	assert_and_return_r(_contents == Contents::DuplicateFiles, ); // The extra list entries have the same file as the one to keep
 	if (_removing)
 		return;
 	const QScopedValueRollback removing(_removing, true);
@@ -471,10 +491,21 @@ void DuplicatesWindow::updateSummary()
 		numBytes += uint64_t(fileAt(set, 0)->file.size) * uint64_t(set->childCount() - 1);
 	}
 
-	ui->_summaryLabel->setText(QString("Sets selected: %1 of %2. Extra copies in them: %3, %4").arg(numSets).arg(ui->_setList->topLevelItemCount())
-		.arg(numExtraCopies).arg(fileSizeToString(numBytes)));
+	QString summary = QString("Sets selected: %1 of %2. ").arg(numSets).arg(ui->_setList->topLevelItemCount());
+	if (_contents == Contents::DuplicateFiles)
+		summary += QString("Extra copies in them: %1, %2").arg(numExtraCopies).arg(fileSizeToString(numBytes));
+	else
+		summary += QString("Extra entries in them: %1").arg(numExtraCopies);
+	ui->_summaryLabel->setText(summary);
 	ui->_removeFromListButton->setEnabled(numSets > 0);
 	ui->_moveToTrashButton->setEnabled(numSets > 0);
+}
+
+QString DuplicatesWindow::setDescription(const QTreeWidgetItem* set) const
+{
+	const ImgParams& params = _wpChanger.image(previewImageId(set)).params();
+	return QString("%1x%2, %3, %4 %5").arg(params._width).arg(params._height).arg(fileSizeToString(uint64_t(fileAt(set, 0)->file.size)))
+		.arg(set->childCount()).arg(_contents == Contents::DuplicateFiles ? "files" : "entries");
 }
 
 QTreeWidgetItem* DuplicatesWindow::setWithPreviewOf(ImageId imageId) const

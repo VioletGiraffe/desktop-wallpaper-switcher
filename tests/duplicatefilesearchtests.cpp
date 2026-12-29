@@ -82,8 +82,10 @@ TEST_CASE_METHOD(AppFixture, "The progress of a search for duplicates is hidden 
 	action("actionFind_duplicate_files_on_disk")->trigger();
 	QMetaObject::invokeMethod(&window(), "showDuplicateSearchProgress", Q_ARG(size_t, 1), Q_ARG(size_t, 2));
 	REQUIRE_FALSE(progressBar->isHidden());
+	CHECK_FALSE(action("actionFind_duplicate_list_entries")->isEnabled());
 	REQUIRE(changer().loadList(path("list.wil")));
 	CHECK(progressBar->isHidden());
+	CHECK(action("actionFind_duplicate_list_entries")->isEnabled());
 }
 
 TEST_CASE_METHOD(DuplicateSearchFixture, "Only files of the same size are compared", "[duplicates]")

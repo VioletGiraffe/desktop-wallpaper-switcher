@@ -40,7 +40,6 @@ RESTORE_COMPILER_WARNINGS
 
 #include <algorithm>
 #include <functional>
-#include <set>
 #include <string>
 
 static QImage shownPixels(ImageThumbnailWidget& widget)
@@ -256,27 +255,6 @@ TEST_CASE_METHOD(AppFixture, "The status bar shows status tips", "[window]")
 	QStatusTipEvent event("A tip");
 	QCoreApplication::sendEvent(&window(), &event);
 	CHECK(window().statusBar()->currentMessage() == "A tip");
-}
-
-TEST_CASE_METHOD(AppFixture, "Finding duplicate list entries selects only the repeated ones", "[window]")
-{
-	auto* rows = window().findChild<QTreeWidget*>("_imageList");
-	const auto selectedIds = [rows] {
-		std::set<ImageId> ids;
-		for (const QTreeWidgetItem* row : rows->selectedItems())
-			ids.insert(imageIdOf(row));
-		return ids;
-	};
-
-	addImages({ "a", "b", "c" });
-	rows->selectAll();
-	action("actionFind_duplicate_list_entries")->trigger();
-	CHECK(selectedIds().empty());
-
-	addImages({ "a", "b", "a" });
-	rows->selectAll();
-	action("actionFind_duplicate_list_entries")->trigger();
-	CHECK(selectedIds() == std::set<ImageId>{ idAt(3), idAt(4), idAt(5) });
 }
 
 TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to Trash is open are not moved", "[window][deletion]")
