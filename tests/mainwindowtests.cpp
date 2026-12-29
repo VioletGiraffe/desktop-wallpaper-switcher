@@ -3,6 +3,7 @@
 #include "settings.h"
 #include "settingsdialog.h"
 #include "thumbnailwidget/imagethumbnailwidget.h"
+#include "utils/filemanager.h"
 
 #include "logger/cloggerinterface.h"
 #include "logger/scopedapplicationlog.h"
@@ -19,14 +20,13 @@ DISABLE_COMPILER_WARNINGS
 #include <QFile>
 #include <QHeaderView>
 #include <QImage>
-#include <QKeyEvent>
 #include <QLabel>
-#include <QMenu>
 #include <QMimeData>
 #include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollBar>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QStatusBar>
@@ -46,6 +46,41 @@ static QImage shownPixels(ImageThumbnailWidget& widget)
 {
 	return widget.grab().toImage().convertToFormat(QImage::Format_RGB32);
 }
+
+namespace {
+
+class ScrollingFixture : public AppFixture
+{
+protected:
+	ScrollingFixture()
+	{
+		QStringList names;
+		for (int i = 0; i < 100; ++i)
+			names.push_back(QString("image%1").arg(i, 2, 10, QChar('0')));
+		addImages(names);
+	}
+
+	void showWindow()
+	{
+		window().show();
+		window().resize(700, 500);
+		QCoreApplication::processEvents();
+	}
+
+	QTreeWidget* rows() { return window().findChild<QTreeWidget*>("_imageList"); }
+	int scrollPosition() { return rows()->verticalScrollBar()->value(); }
+
+	bool isInMiddle(const QString& name)
+	{
+		const auto found = rows()->findItems(name + ".png", Qt::MatchExactly, FileNameColumn);
+		REQUIRE(found.size() == 1);
+		const int height = rows()->viewport()->height();
+		const int y = rows()->visualItemRect(found.front()).center().y();
+		return y > height / 3 && y < height * 2 / 3;
+	}
+};
+
+} // namespace
 
 static bool appQuitsAfter(const std::function<void()>& userAction)
 {
@@ -257,16 +292,7 @@ TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to
 	REQUIRE(missingRows.size() == 1);
 	missingRows.front()->setSelected(true);
 
-	// Chooses "Move to Trash" in the menu
-	QTimer::singleShot(0, &window(), [] {
-		auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
-		CHECK(menu);
-		if (!menu)
-			return;
-		menu->setActiveAction(menu->actions().front());
-		QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
-		QCoreApplication::sendEvent(menu, &enter);
-	});
+	chooseInNextMenu("Move to Trash");
 	dialogs.setCallbackDuringMessageBox([rows] { rows->selectAll(); });
 	dialogs.answer({ QMessageBox::Ok, QMessageBox::Ok });
 	QMetaObject::invokeMethod(&window(), "showImageListContextMenu", Q_ARG(QPoint, QPoint(5, 5)));
@@ -274,6 +300,95 @@ TEST_CASE_METHOD(AppFixture, "Images selected while the question about moving to
 	CHECK(rows->selectedItems().size() == 2);
 	CHECK(dialogs.takeNumMessageBoxes() == 2); // The question, and the message about the missing file
 	CHECK(listedImages() == QStringList{ "missing", "other" });
+}
+
+TEST_CASE_METHOD(AppFixture, "Open in Explorer reports a folder that no longer exists", "[window]")
+{
+	REQUIRE(QDir().mkpath(path("folder")));
+	addImages({ "folder/a" });
+	window().findChild<QTreeWidget*>("_imageList")->selectAll();
+	REQUIRE(QDir(path("folder")).removeRecursively());
+
+	chooseInNextMenu(revealInFileManagerActionText());
+	dialogs.answer({ QMessageBox::Ok });
+	QMetaObject::invokeMethod(&window(), "showImageListContextMenu", Q_ARG(QPoint, QPoint(5, 5)));
+	CHECK(dialogs.takeNumMessageBoxes() == 1);
+}
+
+TEST_CASE_METHOD(ScrollingFixture, "The list scrolls to the new wallpaper and keeps the selection and the columns in view", "[window][scrolling]")
+{
+	showWindow();
+	rows()->setCurrentItem(rows()->topLevelItem(3));
+	QScrollBar* horizontal = rows()->horizontalScrollBar();
+	REQUIRE(horizontal->maximum() > 0);
+	horizontal->setValue(horizontal->maximum());
+
+	changer().setWallpaper(idOf("image50"));
+	CHECK(isInMiddle("image50"));
+	changer().nextWallpaper();
+	CHECK(isInMiddle("image51"));
+	changer().setWallpaper(idOf("image20"));
+	CHECK(isInMiddle("image20"));
+	CHECK(horizontal->value() == horizontal->maximum());
+	CHECK(rows()->selectedItems() == QList<QTreeWidgetItem*>{ rows()->topLevelItem(3) });
+
+	// As near to the middle as possible
+	changer().setWallpaper(idOf("image00"));
+	CHECK(scrollPosition() == 0);
+}
+
+TEST_CASE_METHOD(ScrollingFixture, "A double click sets the wallpaper without moving the rows under the cursor", "[window][scrolling]")
+{
+	showWindow();
+	rows()->verticalScrollBar()->setValue(30);
+	QTreeWidgetItem* row = rows()->itemAt(5, 5);
+	REQUIRE(row);
+	rows()->setCurrentItem(row);
+	const int position = scrollPosition();
+	REQUIRE(position > 0);
+	emit rows()->doubleClicked(rows()->currentIndex());
+	CHECK(currentImage() + ".png" == row->text(FileNameColumn));
+	CHECK(scrollPosition() == position);
+
+	changer().nextWallpaper();
+	CHECK(isInMiddle(currentImage()));
+}
+
+TEST_CASE_METHOD(ScrollingFixture, "The list shows a wallpaper that was set while the main window was hidden", "[window][scrolling]")
+{
+	showWindow();
+	window().hide();
+	SECTION("Switched while hidden")
+	{
+		changer().setWallpaper(idOf("image50"));
+		window().show();
+		CHECK(waitUntil([this] { return isInMiddle("image50"); }));
+	}
+	SECTION("Without a switch the list stays where the user left it")
+	{
+		window().show();
+		changer().setWallpaper(idOf("image50"));
+		rows()->verticalScrollBar()->setValue(3);
+		window().hide();
+		window().show();
+		QCoreApplication::processEvents();
+		CHECK(scrollPosition() == 3);
+	}
+}
+
+TEST_CASE_METHOD(ScrollingFixture, "After a restart the list shows the current wallpaper with the stored sort order and window size", "[window][scrolling][restart]")
+{
+	showWindow();
+	window().resize(700, 900);
+	rows()->sortByColumn(FileNameColumn, Qt::DescendingOrder);
+	changer().setWallpaper(idOf("image30"));
+	saveAsActiveList();
+	window().hide();
+
+	restartApp();
+	window().show();
+	CHECK(waitUntil([this] { return isInMiddle("image30"); }));
+	CHECK(rows()->topLevelItem(0)->text(FileNameColumn) == "image99.png");
 }
 
 TEST_CASE_METHOD(AppFixture, "Closing the main window hides it and keeps the app running", "[window][exit]")

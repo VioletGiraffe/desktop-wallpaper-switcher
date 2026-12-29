@@ -1,12 +1,15 @@
 #include "appfixture.h"
 #include "imagebrowserwindow.h"
 #include "imagedeletion.h"
+#include "utils/filemanager.h"
 
 DISABLE_COMPILER_WARNINGS
 #include <QColor>
 #include <QCoreApplication>
+#include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QItemSelectionModel>
 #include <QListWidget>
 #include <QPixmap>
 #include <QPoint>
@@ -237,6 +240,32 @@ TEST_CASE_METHOD(BrowserFixture, "The image browser copies an image that has the
 			}
 		return false;
 	}));
+}
+
+TEST_CASE_METHOD(BrowserFixture, "The image browser's menu works on the clicked image when several are selected", "[browser]")
+{
+	REQUIRE(QDir().mkpath(path("folder")));
+	addImages({ "a", "folder/b" });
+	openBrowser();
+	REQUIRE(waitForThumbnailsInView()); // No decoding thread has a file open that would prevent deleting its folder
+	tiles()->item(0)->setSelected(true);
+	tiles()->setCurrentItem(tiles()->item(1), QItemSelectionModel::Select);
+	REQUIRE(tiles()->selectedItems().size() == 2);
+
+	SECTION("Set as Wallpaper")
+	{
+		chooseInNextMenu("Set as Wallpaper");
+		emit tiles()->customContextMenuRequested(QPoint(5, 5));
+		CHECK(currentImage() == "b");
+	}
+	SECTION("Open in Explorer reports a folder that no longer exists")
+	{
+		REQUIRE(QDir(path("folder")).removeRecursively());
+		chooseInNextMenu(revealInFileManagerActionText());
+		dialogs.answer({ QMessageBox::Ok });
+		emit tiles()->customContextMenuRequested(QPoint(5, 5));
+		CHECK(dialogs.takeNumMessageBoxes() == 1);
+	}
 }
 
 TEST_CASE_METHOD(BrowserFixture, "The image browser has tiles only while it is open", "[browser]")

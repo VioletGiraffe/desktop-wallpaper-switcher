@@ -38,6 +38,7 @@ public:
 protected:
 	bool event(QEvent* event) override;
 	bool eventFilter(QObject* watched, QEvent* event) override;
+	void showEvent(QShowEvent* event) override;
 	void closeEvent(QCloseEvent* event) override;
 
 private slots:
@@ -119,6 +120,8 @@ private slots:
 private:
 	// Replaces the selection: an image that was already selected may be the one to keep when the user deletes the selected ones
 	void selectOnly(const std::vector<ImageId>& imageIds);
+	// Moves the image's row to the middle of the list, or as near to it as possible. The selection stays.
+	void scrollListToImage(ImageId id);
 
 	void dropEvent(QDropEvent*) override;
 	void dragEnterEvent(QDragEnterEvent *event) override;
@@ -170,6 +173,11 @@ private:
 	// The user agreed to lose the current changes when the system asked to shut down: the quit that follows must not ask again.
 	// Reset when the list changes.
 	bool                          _discardConfirmed = false;
+
+	// False while a double click in the list sets the wallpaper
+	bool                          _scrollToNewWallpaper = true;
+	// The wallpaper changed while the window was hidden
+	bool                          _scrollToWallpaperWhenShown = false;
 
 	std::map<ImageId, QtImageListItem*> _imageListWidgetItems;
 };

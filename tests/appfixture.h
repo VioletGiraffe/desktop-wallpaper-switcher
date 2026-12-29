@@ -21,6 +21,9 @@ RESTORE_COMPILER_WARNINGS
 // Processes events until the condition holds. False if it still does not after 10 seconds.
 [[nodiscard]] bool waitUntil(const std::function<bool()>& condition);
 
+// Chooses the item with this text in the context menu that opens next
+void chooseInNextMenu(const QString& itemText);
+
 // An image of random pixels, in which any resampling shows
 [[nodiscard]] QImage noise(QSize size, quint32 seed);
 

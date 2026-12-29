@@ -12,6 +12,7 @@
 #include "assert/advanced_assert.h"
 #include "logger/scopedapplicationlog.h"
 #include "timing/ctimeelapsed.h"
+#include "utils/filemanager.h"
 #include "widgets/cpersistenceenabler.h"
 #include "widgets/widgetutils.h"
 
@@ -40,7 +41,9 @@ DISABLE_COMPILER_WARNINGS
 #include <QMenu>
 #include <QScopedValueRollback>
 #include <QScreen>
+#include <QScrollBar>
 #include <QSessionManager>
+#include <QShowEvent>
 #include <QStandardPaths>
 #include <QStyle>
 #include <QTimer>
@@ -48,6 +51,7 @@ RESTORE_COMPILER_WARNINGS
 
 #include <optional>
 #include <set>
+#include <utility>
 #include <vector>
 
 static void fitColumnsToSampleRow(QTreeWidget* list)
@@ -371,6 +375,20 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 	return QMainWindow::eventFilter(watched, event);
 }
 
+void MainWindow::showEvent(QShowEvent* event)
+{
+	QMainWindow::showEvent(event);
+
+	if (!std::exchange(_scrollToWallpaperWhenShown, false))
+		return;
+
+	// Later: the stored window size, splitter position and sort order are restored during the first show, and the list is laid out after it
+	QTimer::singleShot(0, this, [this] {
+		if (const std::optional<ImageId> currentWallpaper = _wpChanger.currentWallpaper())
+			scrollListToImage(*currentWallpaper);
+	});
+}
+
 void MainWindow::closeEvent(QCloseEvent* event)
 {
 	// Spontaneous: the user closes the window. Otherwise the app is quitting, and ignoring the event would stop that.
@@ -563,6 +581,8 @@ void MainWindow::dragMoveEvent(QDragMoveEvent *event)
 void MainWindow::onWPDblClick( QModelIndex )
 {
 	const QTreeWidgetItem* item = ui->_imageList->currentItem();
+	// The mouse button is still pressed: if the rows moved now, the slightest mouse movement would select all rows between the clicked one and the cursor
+	const QScopedValueRollback noScrolling(_scrollToNewWallpaper, false);
 	if (!_wpChanger.setWallpaper(imageIdOf(item)))
 	{
 		setStatusBarMessage("Failed to set selected picture as a wallpaper");
@@ -591,17 +611,20 @@ void MainWindow::openImageBrowser()
 
 void MainWindow::showImageListContextMenu(const QPoint& pos)
 {
-	// Before the menu and the question open: the selection can change while they are open
+	// Before the menu and the question open: the list and the selection can change while they are open
 	const std::vector<ImageId> imageIds = selectedImageIds();
 	if (imageIds.empty())
 		return;
 
+	const QTreeWidgetItem* currentItem = ui->_imageList->currentItem();
+	const ImageId clickedImageId = currentItem && currentItem->isSelected() ? imageIdOf(currentItem) : imageIds.front();
+
 	const QPoint globalPos = ui->_imageList->viewport()->mapToGlobal(pos);
 
 	QMenu menu;
-	QAction * moveToTrash    = menu.addAction("Move to Trash");
-	QAction * view           = menu.addAction("View");
-	QAction * openFolder     = menu.addAction("Open Folder for Browsing");
+	QAction * moveToTrash       = menu.addAction("Move to Trash");
+	QAction * view              = menu.addAction("View");
+	QAction * openInFileManager = menu.addAction(revealInFileManagerActionText());
 
 	QAction * selectedItem = menu.exec(globalPos);
 	if (selectedItem == moveToTrash)
@@ -611,13 +634,18 @@ void MainWindow::showImageListContextMenu(const QPoint& pos)
 	}
 	else if (selectedItem == view)
 	{
-		if (ui->_imageList->currentItem())
-			QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(imageIdOf(ui->_imageList->currentItem())).imageFilePath()));
+		if (_wpChanger.containsImage(clickedImageId))
+			QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(clickedImageId).imageFilePath()));
 	}
-	else if (selectedItem == openFolder)
+	else if (selectedItem == openInFileManager)
 	{
-		if (ui->_imageList->currentItem())
-			QDesktopServices::openUrl(QUrl::fromLocalFile(_wpChanger.image(imageIdOf(ui->_imageList->currentItem())).imageFileFolder()));
+		if (_wpChanger.containsImage(clickedImageId))
+		{
+			const Image& image = _wpChanger.image(clickedImageId);
+			// NoFollow: the list shows the folder of a link, not that of its target
+			if (!revealInFileManager(image.imageFilePath(), LinkHandling::NoFollow) && !openFolderInFileManager(image.imageFileFolder()))
+				QMessageBox::warning(this, "Folder not found", "This folder was not found:\n\n" + QDir::toNativeSeparators(image.imageFileFolder()));
+		}
 	}
 	else if (selectedItem)
 	{
@@ -817,6 +845,20 @@ void MainWindow::wallpaperChanged(ImageId id)
 	_trayIcon.setToolTip(_wpChanger.image(id).imageFileName());
 	for (const auto& [itemId, item] : _imageListWidgetItems)
 		item->setCurrent(itemId == id);
+
+	if (!isVisible())
+		_scrollToWallpaperWhenShown = true;
+	else if (_scrollToNewWallpaper)
+		scrollListToImage(id);
+}
+
+void MainWindow::scrollListToImage(ImageId id)
+{
+	// scrollToItem() also scrolls horizontally, to the item's first column
+	QScrollBar* horizontalScrollBar = ui->_imageList->horizontalScrollBar();
+	const int horizontalPosition = horizontalScrollBar->value();
+	ui->_imageList->scrollToItem(_imageListWidgetItems.at(id), QAbstractItemView::PositionAtCenter);
+	horizontalScrollBar->setValue(horizontalPosition);
 }
 
 void MainWindow::timeToNextSwitch(size_t seconds)

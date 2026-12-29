@@ -4,20 +4,25 @@
 #include "settings.h"
 
 DISABLE_COMPILER_WARNINGS
+#include <QApplication>
 #include <QCoreApplication>
 #include <QDropEvent>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QImage>
+#include <QKeyEvent>
+#include <QMenu>
 #include <QMimeData>
 #include <QRandomGenerator>
 #include <QSettings>
 #include <QThread>
+#include <QTimer>
 #include <QTreeWidget>
 #include <QUrl>
 RESTORE_COMPILER_WARNINGS
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -54,6 +59,30 @@ bool waitUntil(const std::function<bool()>& condition)
 		QThread::msleep(1);
 	}
 	return true;
+}
+
+void chooseInNextMenu(const QString& itemText)
+{
+	QTimer::singleShot(0, qApp, [itemText] {
+		auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+		CHECK(menu);
+		if (!menu)
+			return;
+
+		const QList<QAction*> items = menu->actions();
+		const auto item = std::ranges::find(items, itemText, &QAction::text);
+		CAPTURE(itemText);
+		CHECK(item != items.end());
+		if (item == items.end())
+		{
+			menu->close();
+			return;
+		}
+
+		menu->setActiveAction(*item);
+		QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+		QCoreApplication::sendEvent(menu, &enter);
+	});
 }
 
 QImage noise(QSize size, quint32 seed)

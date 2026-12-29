@@ -1,5 +1,6 @@
 #include "imagebrowserwindow.h"
 #include "imagedeletion.h"
+#include "utils/filemanager.h"
 #include "utils/imagescaling.h"
 #include "utils/painterutils.h"
 
@@ -291,14 +292,18 @@ void ImageBrowserWindow::listCleared()
 
 void ImageBrowserWindow::showContextMenu(const QPoint &pos)
 {
+	// Before the menu and the question open: the list and the selection can change while they are open
 	const std::vector<ImageId> imageIds = selectedImageIds();
 	if (imageIds.empty())
 		return;
 
+	const QListWidgetItem* currentItem = ui->_thumbnailBrowser->currentItem();
+	const ImageId clickedImageId = currentItem && currentItem->isSelected() ? currentItem->data(ImageIdRole).value<ImageId>() : imageIds.front();
 	const QPoint globalPos = ui->_thumbnailBrowser->viewport()->mapToGlobal(pos);
 
 	QMenu menu;
 	QAction * setAsWallpaper = menu.addAction("Set as Wallpaper");
+	QAction * openInFileManager = menu.addAction(revealInFileManagerActionText());
 	menu.addSeparator();
 	QAction * moveToTrash = menu.addAction("Move to Trash");
 
@@ -308,8 +313,21 @@ void ImageBrowserWindow::showContextMenu(const QPoint &pos)
 		if (QMessageBox::question(this, "Are you sure?", "Are you sure you want to move the selected image(s) to Trash?", QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes)
 			moveImagesToTrashInteractive(_wpChanger, imageIds, this);
 	}
-	else if (selectedItem == setAsWallpaper && _wpChanger.containsImage(imageIds.front()))
-		_wpChanger.setWallpaper(imageIds.front());
+	else if (selectedItem == setAsWallpaper)
+	{
+		if (_wpChanger.containsImage(clickedImageId))
+			_wpChanger.setWallpaper(clickedImageId);
+	}
+	else if (selectedItem == openInFileManager)
+	{
+		if (_wpChanger.containsImage(clickedImageId))
+		{
+			const Image& image = _wpChanger.image(clickedImageId);
+			// NoFollow: a tile shows the path of a link, not that of its target
+			if (!revealInFileManager(image.imageFilePath(), LinkHandling::NoFollow) && !openFolderInFileManager(image.imageFileFolder()))
+				QMessageBox::warning(this, "Folder not found", "This folder was not found:\n\n" + QDir::toNativeSeparators(image.imageFileFolder()));
+		}
+	}
 }
 
 // Image double-clicked
