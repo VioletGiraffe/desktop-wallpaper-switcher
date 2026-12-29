@@ -24,14 +24,15 @@ tests the app on Windows and macOS. The Linux build is untested since the move t
 - `MainWindow` - the list and the tray icon. The app lives in the tray, so closing the last window does not quit it.
   Every way to quit asks about unsaved changes on `QEvent::Quit`, in `MainWindow::eventFilter()`. A system shutdown asks earlier, on
   `commitDataRequest`, where the platform allows questions there (Windows, X11): Windows can no longer be stopped on `QEvent::Quit`.
-- `ImageBrowserWindow` - thumbnails, only for the tiles in view, decoded at their final size in screen pixels. Up to 512 MB of them are kept.
-  They and the tiles exist only while the window is open.
+- `ImageBrowserWindow` - a tile with a thumbnail for every image. The tiles and thumbnails exist only while the window is open.
+- `ThumbnailLoader` - decodes thumbnails for the window that owns it, only for the images in view, at their final size in screen pixels.
+  Keeps them up to a limit that the window sets.
 - `DuplicateFileSearch` - finds different files with the same contents. Compares only files of the same size, byte by byte.
 - `moveImagesToTrashInteractive()` - every deletion the user asks for goes through it.
 - `ScopedApplicationLog` (qtutils) - keeps Qt messages and failed assertions in memory, for Help > Report a Bug. Nothing is written to disk.
 
-`WallpaperChanger` reports to the windows and `DuplicateFileSearch` through the `WallpaperWatcher` interface (`CallbackCaller` in cpp-template-utils). A subscriber
-must unsubscribe before it is destroyed.
+`WallpaperChanger` reports to the windows, `ThumbnailLoader` and `DuplicateFileSearch` through the `WallpaperWatcher` interface
+(`CallbackCaller` in cpp-template-utils). A subscriber must unsubscribe before it is destroyed.
 
 ## Look
 
@@ -56,7 +57,7 @@ the settings store paths. While a dialog is open or in a queued call the image c
 ## Threads
 
 Only two things run outside the UI thread, and neither may touch the list or a widget there:
-- Thumbnail decoding, on a `QThreadPool` that `ImageBrowserWindow` owns.
+- Thumbnail decoding, on a `QThreadPool` that `ThumbnailLoader` owns.
 - `DuplicateFileSearch`, on one `CInterruptableThread`.
 
 Both work on copies and deliver results by queued calls. Both stop reading between `aboutToDeleteFiles()` and `finishedDeletingFiles()`,
