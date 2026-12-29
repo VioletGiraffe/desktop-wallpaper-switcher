@@ -40,13 +40,15 @@ public:
 
 	// Does nothing while a search is running
 	void start();
+	// Does nothing unless a search is running. Waits for the block that is being read.
+	void cancel();
 
 signals:
 	// Only counts the files that have to be compared. Not emitted if there are none.
 	void progress(size_t numFilesCompared, size_t numFiles);
 	// The largest files come first
 	void finished(const std::vector<DuplicateSet>& sets);
-	// The search ended early because another list was loaded
+	// The search ended early, through cancel() or because another list was loaded
 	void cancelled();
 
 private:

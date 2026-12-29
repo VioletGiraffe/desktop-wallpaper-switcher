@@ -92,6 +92,7 @@ QToolButton:checked:hover { background: @accentHover@; }
 QStatusBar { background: @windowBg@; border-top: 1px solid @border@; }
 QStatusBar::item { border: none; }
 QLabel#timeToSwitchLabel { color: @accentText@; }
+QToolButton#cancelSearchButton { border-radius: 6px; padding: 0px 5px; }
 
 /* The padding keeps the square viewport inside the rounded frame */
 QTreeView, QListWidget {

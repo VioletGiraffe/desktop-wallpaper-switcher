@@ -233,18 +233,23 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 
 	_progressBar.setVisible(false);
 	ui->statusBar->addWidget(&_progressBar);
+	_cancelSearchButton.setObjectName("cancelSearchButton"); // For the stylesheet
+	_cancelSearchButton.setText("✕");
+	_cancelSearchButton.setToolTip("Cancel the search");
+	_cancelSearchButton.setVisible(false);
+	ui->statusBar->addWidget(&_cancelSearchButton);
+	connect(&_cancelSearchButton, &QToolButton::clicked, this, [this] {
+		_duplicateFileSearch.cancel();
+		setStatusBarMessage("Search cancelled");
+	});
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::progress, this, &MainWindow::showDuplicateSearchProgress);
 	connect(&_duplicateFileSearch, &DuplicateFileSearch::finished, this, [this](const std::vector<DuplicateSet>& sets) {
-		_progressBar.setVisible(false);
-		ui->actionFind_duplicate_list_entries->setEnabled(true);
+		setDuplicateSearchRunning(false);
 		setStatusBarMessage(sets.empty() ? "No duplicate images found" : "");
 		if (!sets.empty())
 			_duplicatesWindow.showDuplicateFiles(sets);
 	});
-	connect(&_duplicateFileSearch, &DuplicateFileSearch::cancelled, this, [this] {
-		_progressBar.setVisible(false);
-		ui->actionFind_duplicate_list_entries->setEnabled(true);
-	});
+	connect(&_duplicateFileSearch, &DuplicateFileSearch::cancelled, this, [this] { setDuplicateSearchRunning(false); });
 }
 
 MainWindow::~MainWindow()
@@ -470,7 +475,7 @@ void MainWindow::findDuplicateEntries()
 void MainWindow::findDuplicateFiles()
 {
 	setStatusBarMessage("Searching for duplicate images...");
-	ui->actionFind_duplicate_list_entries->setEnabled(false); // Uses the same window: the result would replace its contents
+	setDuplicateSearchRunning(true);
 	_duplicateFileSearch.start();
 }
 
@@ -810,6 +815,14 @@ void MainWindow::showDuplicateSearchProgress(size_t numFilesCompared, size_t num
 	_progressBar.setValue(static_cast<int>(100 * numFilesCompared / numFiles));
 	_progressBar.setFormat(QString("Comparing files (%1/%2)... %p%").arg(numFilesCompared).arg(numFiles));
 	_progressBar.setVisible(true);
+}
+
+void MainWindow::setDuplicateSearchRunning(bool running)
+{
+	_cancelSearchButton.setVisible(running);
+	ui->actionFind_duplicate_list_entries->setEnabled(!running); // Uses the same window: the result of the search would replace its contents
+	if (!running)
+		_progressBar.setVisible(false); // Shown by the first progress report
 }
 
 void MainWindow::removeSelectedImages()

@@ -173,7 +173,7 @@ void DuplicateFileSearch::start()
 		startThread();
 }
 
-void DuplicateFileSearch::listCleared()
+void DuplicateFileSearch::cancel()
 {
 	if (!_running)
 		return;
@@ -181,6 +181,11 @@ void DuplicateFileSearch::listCleared()
 	stopThread();
 	_running = false;
 	emit cancelled();
+}
+
+void DuplicateFileSearch::listCleared()
+{
+	cancel();
 }
 
 void DuplicateFileSearch::aboutToDeleteFiles()

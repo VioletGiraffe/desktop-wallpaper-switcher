@@ -18,6 +18,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QMainWindow>
 #include <QProgressBar>
 #include <QSystemTrayIcon>
+#include <QToolButton>
 RESTORE_COMPILER_WARNINGS
 
 #include <vector>
@@ -105,6 +106,7 @@ private slots:
 
 // Progress notifications
 	void showDuplicateSearchProgress(size_t numFilesCompared, size_t numFiles);
+	void setDuplicateSearchRunning(bool running);
 
 
 // Slots
@@ -167,6 +169,7 @@ private:
 	QLabel                        _statusBarMsgLabel;
 	QLabel                        _statusBarTimeToSwitchLabel;
 	QProgressBar                  _progressBar;
+	QToolButton                   _cancelSearchButton;
 	QLabel                        _statusBarNumImages;
 
 	bool                          _offeringToSaveList = false;

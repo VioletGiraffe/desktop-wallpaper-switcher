@@ -18,6 +18,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QPushButton>
 #include <QRect>
 #include <QStatusBar>
+#include <QThread>
+#include <QToolButton>
 #include <QTreeWidget>
 RESTORE_COMPILER_WARNINGS
 
@@ -124,6 +126,29 @@ TEST_CASE_METHOD(DuplicatesWindowFixture, "Without duplicates the status bar say
 	findDuplicates();
 	CHECK(statusText() == "No duplicate images found");
 	CHECK_FALSE(duplicatesWindow()->isVisible());
+}
+
+TEST_CASE_METHOD(DuplicatesWindowFixture, "The button in the status bar cancels a search for duplicates", "[duplicateswindow]")
+{
+	addCopies({ "a1", "a2" }, 10);
+	auto* cancelButton = window().findChild<QToolButton*>("cancelSearchButton");
+	REQUIRE(cancelButton);
+	CHECK(cancelButton->isHidden());
+
+	action("actionFind_duplicate_files_on_disk")->trigger();
+	CHECK_FALSE(cancelButton->isHidden());
+	// Until the results are on their way: they must not open the window any more
+	QThread::msleep(50);
+	cancelButton->click();
+	CHECK(cancelButton->isHidden());
+	CHECK(statusText() == "Search cancelled");
+	CHECK(action("actionFind_duplicate_list_entries")->isEnabled());
+	QCoreApplication::processEvents();
+	CHECK_FALSE(duplicatesWindow()->isVisible());
+
+	findDuplicates();
+	CHECK(duplicatesWindow()->isVisible());
+	CHECK(cancelButton->isHidden());
 }
 
 TEST_CASE_METHOD(DuplicatesWindowFixture, "Files that are in the list more than once are shown with the display modes of their entries", "[duplicateswindow]")
