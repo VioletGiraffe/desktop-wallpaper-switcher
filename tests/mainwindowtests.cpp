@@ -501,7 +501,7 @@ TEST_CASE_METHOD(AppFixture, "The About dialog shows the version and the first y
 	QApplication::setApplicationVersion(previousVersion);
 
 	const QString text = texts.join('\n');
-	CHECK(text.contains("Version 12.34.56 "));
+	CHECK(text.contains("Version 12.34.56\n"));
 	CHECK(text.contains("©2013 "));
 	for (const char* project : { "https://github.com/martinus/unordered_dense", "https://github.com/Naios/function2", "https://github.com/catchorg/Catch2/tree/v2.x" })
 	{

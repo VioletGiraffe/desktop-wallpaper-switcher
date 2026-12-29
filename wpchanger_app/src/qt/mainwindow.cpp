@@ -523,7 +523,7 @@ void MainWindow::reportBug()
 //Request to show "About" window
 void MainWindow::onActionAboutTriggered()
 {
-	// Qt is not listed: the dialog's version line shows it. The licenses are in NOTICE.
+	// Qt is intentionally not listed: CAboutDialog adds it. The licenses are in NOTICE.
 	const CAboutDialog::Acknowledgement acknowledgements[] = {
 		{ "Hash map", "unordered_dense by martinus", "https://github.com/martinus/unordered_dense", "MIT" },
 		{ "Move-only function wrapper", "function2 by Naios", "https://github.com/Naios/function2", "BSL 1.0" },
