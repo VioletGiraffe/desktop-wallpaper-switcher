@@ -59,7 +59,7 @@ RESTORE_COMPILER_WARNINGS
 static void fitColumnsToSampleRow(QTreeWidget* list)
 {
 	// The longest values to expect, but only a typical name and folder: these two can be of any length
-	QTreeWidgetItem sampleRow{ QStringList{ "▶", "mountain-lake-sunrise-3840x2160.jpg", "0.09", "15360x8640", "99999 KB", displayModeName(STRETCHED), "JPEG",
+	QTreeWidgetItem sampleRow{ QStringList{ "9999", "mountain-lake-sunrise-3840x2160.jpg", "0.09", "15360x8640", "99999 KB", displayModeName(STRETCHED), "JPEG",
 		"C:/Users/Username/Pictures/Wallpapers" } };
 	assert_r(sampleRow.columnCount() == list->columnCount());
 
@@ -134,7 +134,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 
 	ui->_imageList->setItemDelegate(new ImageListDelegate(this));
 	ui->_imageList->viewport()->setAttribute(Qt::WA_Hover); // Not every platform enables it
-	ui->_imageList->sortByColumn(FileNameColumn, Qt::AscendingOrder);
+	ui->_imageList->sortByColumn(NumberColumn, Qt::AscendingOrder);
 	fitColumnsToSampleRow(ui->_imageList); // The stored widths replace these when the window is first shown
 
 	ui->statusBar->addWidget(&_statusBarMsgLabel);
@@ -266,7 +266,7 @@ void MainWindow::setStatusBarMessage( const QString& msg )
 }
 
 //Updates the contents of image list control according to _wpChanger::_imageList
-void MainWindow::updateImageList(bool totalUpdate)
+void MainWindow::updateImageList()
 {
 	disconnect(ui->_imageList, &QTreeWidget::currentItemChanged, this, &MainWindow::onImgSelected);
 	CTimeElapsed stopWatch(true);
@@ -274,27 +274,20 @@ void MainWindow::updateImageList(bool totalUpdate)
 	_discardConfirmed = false;
 	updateWindowTitle();
 
-	if (totalUpdate)
-	{
-		// Cleaning up the whole list of QTreeWidget items
-		for (auto it = _imageListWidgetItems.begin(); it != _imageListWidgetItems.end(); ++it)
-		{
-			delete it->second; // This both deletes the item and removes it from the widget: http://qt-project.org/doc/qt-4.8/qtreewidgetitem.html#dtor.QTreeWidgetItem
-		}
-		_imageListWidgetItems.clear();
-	}
+	// Before the numbers change: the rows must stay in the order of their numbers all the time, because QTreeWidget may sort single rows in between
+	std::erase_if(_imageListWidgetItems, [this](const auto& idAndItem) {
+		if (_wpChanger.containsImage(idAndItem.first))
+			return false;
+		delete idAndItem.second; // Also removes it from the widget
+		return true;
+	});
 
-	decltype(_imageListWidgetItems) newImageListWidgetItems;
 	const std::optional<ImageId> currentWallpaper = _wpChanger.currentWallpaper();
+	int number = 0;
 	for (const auto& [id, image] : _wpChanger.images())
 	{
-		QtImageListItem* item = nullptr;
-		if (const auto existingItem = _imageListWidgetItems.find(id); existingItem != _imageListWidgetItems.end())
-		{
-			item = existingItem->second;
-			_imageListWidgetItems.erase(existingItem);
-		}
-		else
+		QtImageListItem*& item = _imageListWidgetItems[id];
+		if (!item)
 		{
 			item = new QtImageListItem(id, image);
 			if (!_wpChanger.imageExists(id))
@@ -302,18 +295,10 @@ void MainWindow::updateImageList(bool totalUpdate)
 			ui->_imageList->addTopLevelItem(item);
 		}
 
+		item->setNumber(++number);
 		item->setCurrent(id == currentWallpaper);
-		newImageListWidgetItems[id] = item;
 	}
-
-	// Cleaning up entries for no longer existing images
-	for (auto it = _imageListWidgetItems.begin(); it != _imageListWidgetItems.end(); ++it)
-	{
-		delete it->second; // This both deletes the item and removes it from the widget: http://qt-project.org/doc/qt-4.8/qtreewidgetitem.html#dtor.QTreeWidgetItem
-	}
-
-	// Updating the list
-	_imageListWidgetItems = newImageListWidgetItems;
+	ui->_imageList->viewport()->update(); // For the numbers
 
 	const int topLevelItemCount = ui->_imageList->topLevelItemCount();
 	assert_r(_imageListWidgetItems.size() == (size_t)topLevelItemCount);
@@ -596,7 +581,7 @@ void MainWindow::dropEvent(QDropEvent * de)
 		addImagesFromDirecoryRecursively(url.toLocalFile());
 
 	_wpChanger.enableListUpdateCallbacks(true);
-	updateImageList(false);
+	updateImageList();
 
 	qDebug() << "Dropping " << urls.size() << "Items took " << stopWatch.elapsed() / 1000.0f <<"secs";
 }
@@ -862,13 +847,13 @@ void MainWindow::updateWindowTitle()
 
 void MainWindow::listChanged()
 {
-	updateImageList(false);
+	updateImageList();
 }
 
 // Image list was cleared
 void MainWindow::listCleared()
 {
-	updateImageList(true);
+	updateImageList();
 }
 
 void MainWindow::wallpaperChanged(ImageId id)

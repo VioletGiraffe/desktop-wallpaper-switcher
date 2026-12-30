@@ -63,8 +63,8 @@ protected:
 
 	// Empty if there is none
 	[[nodiscard]] QString currentImage() const;
-	// The images whose rows in the main window have the mark of the current wallpaper
-	[[nodiscard]] QStringList markedImages() const;
+	// The images whose rows in the main window are highlighted as the current wallpaper
+	[[nodiscard]] QStringList highlightedImages() const;
 	// The images that were current after each switch
 	QStringList switchToNext(int times);
 	// The images for which setting the wallpaper was attempted since the last call

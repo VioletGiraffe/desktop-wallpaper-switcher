@@ -7,6 +7,7 @@
 DISABLE_COMPILER_WARNINGS
 #include <QString>
 #include <QTreeWidgetItem>
+#include <QVariant>
 RESTORE_COMPILER_WARNINGS
 
 // Data of a whole row, stored in column 0
@@ -18,7 +19,7 @@ enum {
 
 // Columns
 enum {
-	MarkerColumn,
+	NumberColumn, // The image's place in the order for switching, from 1
 	FileNameColumn,
 	BppColumn,
 	DimensionsColumn,
@@ -37,12 +38,18 @@ class QtImageListItem : public QTreeWidgetItem
 public:
 	QtImageListItem(ImageId id, const Image& img);
 
-	// Orders by the sorted column, then by name, then by folder. The current wallpaper comes first in MarkerColumn.
+	QVariant data(int column, int role) const override;
+	// Orders by the sorted column, then by name, then by folder.
 	bool operator<(const QTreeWidgetItem &other) const override;
 
+	// Does not repaint the row
+	void setNumber(int number);
 	void setCurrent(bool current);
 	void setDisplayMode(WPOPTIONS mode);
 	void setFileMissing();
+
+private:
+	int _number = 0;
 };
 
 #endif // IMAGELISTITEM_H

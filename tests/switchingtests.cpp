@@ -33,11 +33,11 @@ TEST_CASE_METHOD(AppFixture, "List changes keep the current wallpaper and the pl
 
 	addImages({ "d" });
 	CHECK(currentImage() == "b");
-	CHECK(markedImages() == QStringList{ "b" });
+	CHECK(highlightedImages() == QStringList{ "b" });
 
 	removeImages({ "a" });
 	CHECK(currentImage() == "b");
-	CHECK(markedImages() == QStringList{ "b" });
+	CHECK(highlightedImages() == QStringList{ "b" });
 	CHECK(switchToNext(3) == QStringList{ "c", "d", "b" });
 }
 
@@ -48,7 +48,7 @@ TEST_CASE_METHOD(AppFixture, "After the current image is removed switching conti
 
 	removeImages({ "b" });
 	CHECK(currentImage().isEmpty());
-	CHECK(markedImages().isEmpty());
+	CHECK(highlightedImages().isEmpty());
 	CHECK(switchToNext(1) == QStringList{ "c" });
 
 	removeImages({ "e", "c", "d" }); // The user can select them in any order
@@ -187,7 +187,7 @@ TEST_CASE_METHOD(AppFixture, "Loading a list keeps the current wallpaper if the 
 	{
 		REQUIRE(changer().loadList(path("full.wil")));
 		CHECK(currentImage() == "b");
-		CHECK(markedImages() == QStringList{ "b" });
+		CHECK(highlightedImages() == QStringList{ "b" });
 		CHECK(takeSetAttempts().isEmpty());
 		CHECK(switchToNext(1) == QStringList{ "c" });
 		changer().previousWallpaper();

@@ -138,7 +138,7 @@ private:
 	void displayImageInfo(const Image& image);
 
 	//Updates the contents of image list control according to _wpChanger::_imageList
-	void updateImageList(bool totalUpdate);
+	void updateImageList();
 
 	void addImagesFromDirecoryRecursively(const QString& dir);
 

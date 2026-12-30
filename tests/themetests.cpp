@@ -33,7 +33,11 @@ protected:
 
 	QTreeWidget* list() { return window().findChild<QTreeWidget*>("_imageList"); }
 
-	QColor rowBackground(int row) { return cellPixels(row, 0).pixelColor(1, 1); }
+	QColor rowBackground(int row)
+	{
+		const QImage pixels = cellPixels(row, 0);
+		return pixels.pixelColor(pixels.width() - 2, 1); // To the right of the number
+	}
 
 	// The contrast to the row's background of the pixel that differs most from it
 	double textContrast(int row)

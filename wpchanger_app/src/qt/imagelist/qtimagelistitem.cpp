@@ -4,13 +4,10 @@
 DISABLE_COMPILER_WARNINGS
 #include <QDir>
 #include <QFileInfo>
-#include <QVariant>
 RESTORE_COMPILER_WARNINGS
 
 // Number by which a column is sorted. Text columns have none.
 static constexpr int SortNumberRole = Qt::UserRole;
-
-static const QString currentWpMarkSymbol = QStringLiteral("▶");
 
 QString displayModeName(WPOPTIONS mode)
 {
@@ -64,12 +61,25 @@ QtImageListItem::QtImageListItem(ImageId id, const Image& img)
 	setText(ImageFormatColumn, QFileInfo(img.imageFileName()).suffix().toUpper());
 }
 
+QVariant QtImageListItem::data(int column, int role) const
+{
+	if (column == NumberColumn && role == Qt::DisplayRole)
+		return QString::number(_number);
+	if (column == NumberColumn && role == SortNumberRole)
+		return _number;
+	return QTreeWidgetItem::data(column, role);
+}
+
+void QtImageListItem::setNumber(int number)
+{
+	// Not setData(): while the rows are sorted by this column, QTreeWidget would copy its list of rows for each changed one, to find its new place.
+	// Removing the first image changes the numbers of all others, so the update would take quadratic time.
+	_number = number;
+}
+
 // Negative, zero or positive as l sorts before, together with or after r
 static int compareInColumn(const QTreeWidgetItem& l, const QTreeWidgetItem& r, int column)
 {
-	if (column == MarkerColumn)
-		return (int)r.data(0, CurrentWallpaperRole).toBool() - (int)l.data(0, CurrentWallpaperRole).toBool();
-
 	const double lNumber = l.data(column, SortNumberRole).toDouble(), rNumber = r.data(column, SortNumberRole).toDouble();
 	if (lNumber != rNumber)
 		return lNumber < rNumber ? -1 : 1;
@@ -92,7 +102,6 @@ void QtImageListItem::setCurrent(bool current)
 		return;
 
 	setData(0, CurrentWallpaperRole, current);
-	setText(MarkerColumn, current ? currentWpMarkSymbol : QString());
 	emitDataChanged(); // For all columns: the whole row changes its color
 }
 

@@ -256,7 +256,7 @@
        </attribute>
        <column>
         <property name="text">
-         <string>&gt;</string>
+         <string>#</string>
         </property>
        </column>
        <column>

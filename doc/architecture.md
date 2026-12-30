@@ -51,7 +51,7 @@ The rows of the image list, the tiles of the image browser and parts of the dupl
 ## Images
 
 `ImageList` holds the images in the order for switching. That container is the only source: the rows, the tiles and everything else are made from it.
-The main window sorts only its rows.
+The main window sorts only its rows. Their "#" column shows the place in the order for switching.
 
 Refer to an image by its `ImageId`, never by a position. The list gives out a new id each time an image is added or loaded, so ids are never saved:
 the settings store paths. While a dialog is open or in a queued call the image can leave the list: check with `containsImage()` afterwards.

@@ -214,14 +214,14 @@ QString AppFixture::currentImage() const
 	return id ? imageName(_changer->image(*id).imageFilePath()) : QString();
 }
 
-QStringList AppFixture::markedImages() const
+QStringList AppFixture::highlightedImages() const
 {
 	const auto* rows = _window->findChild<QTreeWidget*>("_imageList");
 	REQUIRE(rows);
 
 	QStringList names;
 	for (int i = 0; i < rows->topLevelItemCount(); ++i)
-		if (!rows->topLevelItem(i)->text(MarkerColumn).isEmpty())
+		if (rows->topLevelItem(i)->data(0, CurrentWallpaperRole).toBool())
 			names.push_back(imageName(rows->topLevelItem(i)->text(FileNameColumn)));
 	return names;
 }

@@ -186,7 +186,7 @@ TEST_CASE_METHOD(AppFixture, "The columns of an empty list have default widths f
 {
 	auto* list = window().findChild<QTreeWidget*>("_imageList");
 	CHECK(list->topLevelItemCount() == 0);
-	for (const int column : { MarkerColumn, BppColumn, DimensionsColumn, FileSizeColumn, DisplayModeColumn, ImageFormatColumn })
+	for (const int column : { NumberColumn, BppColumn, DimensionsColumn, FileSizeColumn, DisplayModeColumn, ImageFormatColumn })
 	{
 		CAPTURE(column);
 		CHECK(list->columnWidth(column) < list->columnWidth(FileNameColumn));
@@ -257,18 +257,29 @@ TEST_CASE_METHOD(AppFixture, "Every column of the list sorts by its meaning and 
 	CHECK(shownNames() == QStringList(order.names.rbegin(), order.names.rend()));
 }
 
-TEST_CASE_METHOD(AppFixture, "Sorting by the mark of the current wallpaper keeps it at the top and the other images by name", "[window][list]")
+TEST_CASE_METHOD(AppFixture, "By default the rows are numbered and sorted in the order for switching", "[window][list]")
 {
-	addImages({ "img10", "img2", "img1" });
 	auto* list = window().findChild<QTreeWidget*>("_imageList");
-	list->sortByColumn(MarkerColumn, Qt::AscendingOrder);
-	for (const QString& current : QStringList{ "img2", "img10" })
-	{
-		CAPTURE(current);
-		REQUIRE(changer().setWallpaper(idOf(current)));
-		CHECK(list->topLevelItem(0)->text(FileNameColumn) == current + ".png");
-		CHECK(list->topLevelItem(1)->text(FileNameColumn) == "img1.png");
-	}
+	const auto numbersAndNames = [list] {
+		QStringList result;
+		for (int i = 0; i < list->topLevelItemCount(); ++i)
+			result.push_back(list->topLevelItem(i)->text(NumberColumn) + ' ' + list->topLevelItem(i)->text(FileNameColumn).section('.', 0, 0));
+		return result;
+	};
+
+	const QStringList names{ "k", "j", "i", "h", "g", "f", "e", "d", "c", "b", "a" }; // Enough for a number with two digits
+	addImages(names);
+	CHECK(numbersAndNames() == QStringList{ "1 k", "2 j", "3 i", "4 h", "5 g", "6 f", "7 e", "8 d", "9 c", "10 b", "11 a" });
+	CHECK(switchToNext(11) == names);
+
+	removeImages({ "k", "h" });
+	addImages({ "l" });
+	CHECK(numbersAndNames() == QStringList{ "1 j", "2 i", "3 g", "4 f", "5 e", "6 d", "7 c", "8 b", "9 a", "10 l" });
+
+	list->sortByColumn(NumberColumn, Qt::DescendingOrder);
+	CHECK(numbersAndNames() == QStringList{ "10 l", "9 a", "8 b", "7 c", "6 d", "5 e", "4 f", "3 g", "2 i", "1 j" });
+	list->sortByColumn(FileNameColumn, Qt::AscendingOrder);
+	CHECK(numbersAndNames() == QStringList{ "9 a", "8 b", "7 c", "6 d", "5 e", "4 f", "3 g", "2 i", "1 j", "10 l" });
 }
 
 TEST_CASE_METHOD(AppFixture, "The tooltip of an image's name shows the full path", "[window][list]")
