@@ -123,7 +123,7 @@ jobs:
 
   create-release:
     name: Create release
-    needs: windows-installer
+    needs: [windows-installer, macos]
     if: success() && startsWith(github.ref, 'refs/tags/')
     permissions:
       contents: write
@@ -140,6 +140,12 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         name: WallpaperShuffler.exe
+        path: .
+
+    - name: Download the DMG
+      uses: actions/download-artifact@v8
+      with:
+        name: WallpaperShuffler.dmg
         path: .
 
     - name: Generate the changelog
@@ -161,7 +167,9 @@ jobs:
     - name: Create the release
       uses: softprops/action-gh-release@v3
       with:
-        files: WallpaperShuffler.exe
+        files: |
+          WallpaperShuffler.exe
+          WallpaperShuffler.dmg
         fail_on_unmatched_files: true
         tag_name: ${{ github.ref_name }}
         name: ${{ github.ref_name }}

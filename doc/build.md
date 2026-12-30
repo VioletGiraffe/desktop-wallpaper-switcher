@@ -47,15 +47,15 @@ to `app-icon.svg`, or to `app-icon-small.svg` for the 16 and 20 px sizes, run th
 ## CI
 
 `.github/workflows/CI.yml` runs the tests on Windows and macOS, then builds the installer and the DMG and uploads them. For a tag it also creates
-a draft release, with the Windows installer only.
+a draft release with both, if both jobs succeed.
 
 - **Windows** uses a trimmed Qt kit from `VioletGiraffe/qt-for-win`: a new Qt module may be missing there.
-- **macOS** installs only the parts of Qt that the job lists: a new Qt module has to be added there.
+- **macOS** installs only the parts of Qt that the job lists: a new Qt module has to be added there. The DMG is for Apple Silicon only.
 
 ## Release
 
 1. Set `VERSION` in `wpchanger_app/wpchanger_app.pro`. The exe, the macOS app, the installer and the About dialog take it from there.
 2. Commit, tag the commit with the same number, and push both.
-3. CI creates a draft release with the installer and a list of the commits since the previous tag. Edit the notes and publish it.
+3. CI creates a draft release with the installer, the DMG and a list of the commits since the previous tag. Edit the notes and publish it.
 
 The installer first removes the 32-bit versions (up to 1.1.0): a 64-bit installer does not detect them by itself.

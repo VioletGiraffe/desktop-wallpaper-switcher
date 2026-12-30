@@ -1,9 +1,9 @@
 Giraffe's Wallpaper Shuffler
 ============================
 
-A cross-platform (Windows / Mac OS X / Linux) tool for cycling desktop wallpaper at a regular interval. Has a wallpaper list manager and a simple image browser for quickly sifting through your heaps of wallpapers (and deleting those you don't like.)
+A small piece of software for cycling desktop wallpaper at a regular interval on Windows and Mac. Has a wallpaper list manager and an image browser for quickly sifting through your heaps of wallpapers (and deleting those you don't like). Also has duplicate file detection, be it duplicate entries in the list or images under different names or paths that are actually the same.
 
-### Building and running
+### Building and running from source
 Requires Qt 6 and, on Windows, the x64 MSVC toolset of a recent Visual Studio.
 
 On Windows:
@@ -15,9 +15,20 @@ On Windows:
 For developers: [architecture](doc/architecture.md); [guidelines](doc/guidelines.md); [build, tests and releases](doc/build.md).
 
 ### Download
-Only Windows version is available for now (64-bit Windows 10 and 11).
+Supported platforms: 64-bit Windows 10 and 11; macOS 14.4+ on Apple Silicon.
 
-**<a href="https://github.com/VioletGiraffe/desktop-wallpaper-switcher/releases/latest">Get the latest release for Windows</a>**
+**<a href="https://github.com/VioletGiraffe/desktop-wallpaper-switcher/releases/latest">Get the latest release</a>**
 
-### Note
-There's no implementation for setting the wallpaper on Linux yet, the rest (UI and cycling logic) should work.
+### First start on a Mac
+The app needs a Mac with an Apple chip (M1 or newer). To check yours, open the Apple menu > About This Mac.
+
+macOS blocks the app the first time, because it is not registered with Apple (that requires a paid developer account). You only need to allow it once:
+
+1. Open the downloaded `WallpaperShuffler.dmg` and drag WallpaperShuffler onto the Applications folder next to it.
+2. Open WallpaperShuffler from your Applications folder. macOS shows a warning that it could not check the app. Close the warning, but don't choose "Move to Trash".
+3. Open the Apple menu > System Settings > Privacy & Security and scroll down to Security. Next to the message about WallpaperShuffler, click "Open Anyway". The button is only there for about an hour after step 2; if you don't see it, repeat step 2.
+4. Confirm that you want to open the app, and enter your Mac password if asked.
+
+The app starts without a window: click its icon in the menu bar at the top of the screen to open it.
+
+Steps 2-4 follow [Apple's instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) for apps from unknown developers. Only do this for apps you trust.
