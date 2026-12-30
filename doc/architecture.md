@@ -71,7 +71,9 @@ because Windows neither moves nor deletes an open file. New code that opens imag
   the main window's layout, which `CPersistenceEnabler` (qtutils) stores.
   - Versions up to 1.1.0 used the application name `WPChanger`. `main()` moves their settings to the current name.
 - **Image lists (`.wil`):** UTF-8 text with one JSON object per line (JSONL). The first line has the format's name and version, every other line is one
-  image: `{"fileSize":2973696,"height":2160,"mode":"fill","path":"D:/Wallpapers/canyon.jpg","width":3840}`.
+  image: `{"fileSize":2973696,"height":2160,"mode":"fill","path":"Nature/canyon.jpg","width":3840}`.
+  - Paths are relative to the folder of the list file for images in it or below, so that the folder can be moved with its images. Other paths are
+    absolute. In memory every path is absolute.
   - Only the path is required. Missing sizes are read from the image file, and a missing mode is `fit`.
   - A new field needs no new version: older versions of the app skip it, but lose it when they save. Raise the version only for a change
     that they would misunderstand. They refuse a file with a later version.

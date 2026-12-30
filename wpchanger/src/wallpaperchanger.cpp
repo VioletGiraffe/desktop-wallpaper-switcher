@@ -41,7 +41,7 @@ bool WallpaperChanger::containsImage(ImageId id) const
 std::optional<ImageId> WallpaperChanger::idByPath(const QString& path) const
 {
 	for (const auto& [id, image] : _imageList.images())
-		if (image.imageFilePath() == path)
+		if (image.imageFilePath().compare(path, PathCaseSensitivity) == 0)
 			return id;
 
 	return {};

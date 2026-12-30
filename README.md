@@ -3,6 +3,8 @@ Giraffe's Wallpaper Shuffler
 
 A small piece of software for cycling desktop wallpaper at a regular interval on Windows and Mac. Has a wallpaper list manager and an image browser for quickly sifting through your heaps of wallpapers (and deleting those you don't like). Also has duplicate file detection, be it duplicate entries in the list or images under different names or paths that are actually the same.
 
+Image lists are portable: if you keep the list (.wil file) in the same folder as your wallpapers (or in a folder above them) - you can rename that folder, move it to another drive, or copy it to another computer entirely and the list will still work (after opening from its new location).
+
 ### Building and running from source
 Requires Qt 6 and, on Windows, the x64 MSVC toolset of a recent Visual Studio.
 

@@ -8,6 +8,8 @@ DISABLE_COMPILER_WARNINGS
 #include <QFile>
 #include <QImage>
 #include <QImageReader>
+#include <QJsonDocument>
+#include <QJsonValue>
 #include <QLabel>
 #include <QRegularExpression>
 #include <QSettings>
@@ -306,8 +308,8 @@ TEST_CASE_METHOD(ListFixture, "A list file of version 1 is loaded and the next s
 {
 	const QByteArray version1 = version1Entry("a", { 1920, 1080, 300'000 }, TILED) + version1Entry("картинка", { 640, 480, 50'000 }, FIT);
 	const QByteArray version2 = Header
-		+ R"({"fileSize":300000,"height":1080,"mode":"tile","path":")" + imagePath("a").toUtf8() + R"(","width":1920})" + '\n'
-		+ R"({"fileSize":50000,"height":480,"mode":"fit","path":")" + imagePath("картинка").toUtf8() + R"(","width":640})" + '\n';
+		+ R"({"fileSize":300000,"height":1080,"mode":"tile","path":"a.png","width":1920})" + '\n'
+		+ R"({"fileSize":50000,"height":480,"mode":"fit","path":"картинка.png","width":640})" + '\n';
 
 	const auto checkList = [this] {
 		CHECK(listedImages() == QStringList{ "a", "картинка" });
@@ -342,6 +344,60 @@ TEST_CASE_METHOD(ListFixture, "A list file of version 1 that starts with a brace
 	REQUIRE(changer().numImages() == 1);
 	CHECK(imageAt(0).imageFilePath() == QString(imageFile));
 }
+
+TEST_CASE_METHOD(ListFixture, "A list can be moved together with the images in its folder and below", "[list]")
+{
+	for (const char* folder : { "lists/below", "lists 2" })
+		REQUIRE(QDir().mkpath(path(folder)));
+	addImages({ "lists/a", "lists/below/b", "c", "lists 2/d" });
+	REQUIRE(changer().saveList(path("lists/list.wil")));
+
+	const auto pathsInFile = [this](const QString& fileName) {
+		QStringList paths;
+		for (const QByteArray& line : readFile(fileName).split('\n'))
+			if (const QJsonValue imagePath = QJsonDocument::fromJson(line)["path"]; imagePath.isString())
+				paths.push_back(imagePath.toString());
+		return paths;
+	};
+	const auto loadedPaths = [this] {
+		QStringList paths;
+		for (const auto& [id, image] : changer().images())
+			paths.push_back(image.imageFilePath());
+		return paths;
+	};
+	CHECK(pathsInFile("lists/list.wil") == QStringList{ "a.png", "below/b.png", imagePath("c"), imagePath("lists 2/d") });
+
+	REQUIRE(QDir().rename(path("lists"), path("moved")));
+	REQUIRE(changer().loadList(path("moved/list.wil")));
+	CHECK(loadedPaths() == QStringList{ imagePath("moved/a"), imagePath("moved/below/b"), imagePath("c"), imagePath("lists 2/d") });
+	CHECK_FALSE(changer().isListModified());
+
+	// Saved in another folder
+	REQUIRE(changer().saveList(path("list.wil")));
+	CHECK(pathsInFile("list.wil") == QStringList{ "moved/a.png", "moved/below/b.png", "c.png", "lists 2/d.png" });
+
+	// Written by hand
+	writeFile("moved/list.wil", Header + R"({"path":"../c.png"})");
+	REQUIRE(changer().loadList(path("moved/list.wil")));
+	CHECK(loadedPaths() == QStringList{ imagePath("c") });
+}
+
+#ifdef Q_OS_WIN // Elsewhere these are different folders
+TEST_CASE_METHOD(ListFixture, "The current wallpaper is kept if the path of the list has another letter case", "[list][restart]")
+{
+	addImages({ "a", "b", "c" });
+	REQUIRE(changer().setWallpaper(idOf("b")));
+	const QString listPath = path("list.wil").toUpper();
+	REQUIRE(listPath != path("list.wil"));
+	REQUIRE(changer().saveList(listPath));
+	CHECK(readFile("list.wil").contains(R"("path":"b.png")"));
+	QSettings().setValue(SETTINGS_IMAGE_LIST_FILE, listPath);
+
+	restartApp();
+	CHECK(currentImage() == "b");
+	CHECK(switchToNext(1) == QStringList{ "c" });
+}
+#endif
 
 TEST_CASE_METHOD(ListFixture, "Every display mode is stored by its name", "[list][displaymode]")
 {

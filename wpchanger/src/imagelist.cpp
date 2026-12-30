@@ -5,7 +5,9 @@ DISABLE_COMPILER_WARNINGS
 #include <QBuffer>
 #include <QByteArray>
 #include <QDebug>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QIODevice>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -50,11 +52,31 @@ static QByteArray jsonLine(const QJsonObject& object)
 	return QJsonDocument(object).toJson(QJsonDocument::Compact) + '\n';
 }
 
-static QJsonObject imageToJson(const Image& image)
+// Ends with a slash, also if it is the root of a drive
+static QString folderOfListFile(const QString& listFilePath)
+{
+	const QString folder = QFileInfo(listFilePath).absolutePath();
+	return folder.endsWith('/') ? folder : folder + '/';
+}
+
+// Relative to the list's folder if the image is there or below, so that the folder can be moved together with its images
+static QString pathInFile(const QString& imagePath, const QString& listFolder)
+{
+	// Not QDir::relativeFilePath(): on Windows, for a list in D:/ it turns /Users/me/a.jpg, a path from a Mac, into Users/me/a.jpg
+	const QString cleanImagePath = QDir::cleanPath(imagePath);
+	return cleanImagePath.startsWith(listFolder, PathCaseSensitivity) ? cleanImagePath.sliced(listFolder.size()) : imagePath;
+}
+
+static QString pathFromFile(const QString& path, const QString& listFolder)
+{
+	return QDir::isRelativePath(path) ? QDir::cleanPath(listFolder + path) : path;
+}
+
+static QJsonObject imageToJson(const Image& image, const QString& listFolder)
 {
 	const ImgParams& params = image.params();
 	return {
-		{ "path", image.imageFilePath() },
+		{ "path", pathInFile(image.imageFilePath(), listFolder) },
 		{ "width", params._width },
 		{ "height", params._height },
 		{ "fileSize", params._fileSize },
@@ -63,7 +85,7 @@ static QJsonObject imageToJson(const Image& image)
 }
 
 // Requires an object with a path
-static Image imageFromJson(const QJsonObject& object)
+static Image imageFromJson(const QJsonObject& object, const QString& listFolder)
 {
 	ImgParams params;
 	const QString modeName = object["mode"].toString();
@@ -71,7 +93,7 @@ static Image imageFromJson(const QJsonObject& object)
 		if (modeName == name)
 			params._wpDisplayMode = mode;
 
-	const QString path = object["path"].toString();
+	const QString path = pathFromFile(object["path"].toString(), listFolder);
 	params._width = object["width"].toInt();
 	params._height = object["height"].toInt();
 	params._fileSize = object["fileSize"].toInt();
@@ -83,7 +105,7 @@ static Image imageFromJson(const QJsonObject& object)
 	return image;
 }
 
-static std::optional<LoadedList> loadCurrentVersion(QIODevice& file)
+static std::optional<LoadedList> loadCurrentVersion(QIODevice& file, const QString& listFolder)
 {
 	const QJsonObject header = QJsonDocument::fromJson(file.readLine()).object();
 	if (header["format"].toString() != FormatName || header["version"].toInt() != FormatVersion)
@@ -100,7 +122,7 @@ static std::optional<LoadedList> loadCurrentVersion(QIODevice& file)
 		if (object["path"].toString().isEmpty())
 			++result.numDamagedEntries;
 		else
-			result.images.push_back(imageFromJson(object));
+			result.images.push_back(imageFromJson(object, listFolder));
 	}
 	return result;
 }
@@ -229,8 +251,9 @@ bool ImageList::saveList( const QString& filename )
 		return false;
 
 	file.write(jsonLine({ { "format", FormatName }, { "version", FormatVersion } }));
+	const QString listFolder = folderOfListFile(filename);
 	for (const auto& [id, image] : _images)
-		file.write(jsonLine(imageToJson(image)));
+		file.write(jsonLine(imageToJson(image, listFolder)));
 
 	// Also fails if any of the writes failed; the old file then stays
 	if (!file.commit())
@@ -253,7 +276,7 @@ std::optional<size_t> ImageList::loadList( const QString& filename )
 
 	QBuffer buffer(&contents);
 	buffer.open(QIODevice::ReadOnly);
-	std::optional<LoadedList> loaded = isVersion1(buffer) ? loadVersion1(buffer) : loadCurrentVersion(buffer);
+	std::optional<LoadedList> loaded = isVersion1(buffer) ? loadVersion1(buffer) : loadCurrentVersion(buffer, folderOfListFile(filename));
 	if (!loaded || (loaded->images.empty() && loaded->numDamagedEntries > 0))
 		return {};
 

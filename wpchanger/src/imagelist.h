@@ -1,10 +1,15 @@
 #pragma once
 
 #include "image.h"
+#include "compiler/compiler_warnings_control.h"
 #include "container/chunked_deque.hpp"
 #include "utility/callback_caller.hpp"
 
 #include "3rdparty/ankerl/unordered_dense.h"
+
+DISABLE_COMPILER_WARNINGS
+#include <Qt>
+RESTORE_COMPILER_WARNINGS
 
 #include <cstdint>
 #include <optional>
@@ -12,6 +17,13 @@
 
 // Identifies an image in the list. The same file added again gets another id.
 enum class ImageId : uint64_t {};
+
+// For comparing file paths. An image's path can change its case when the list is saved and loaded: it then starts with the path of the list's folder.
+#ifdef _WIN32
+inline constexpr Qt::CaseSensitivity PathCaseSensitivity = Qt::CaseInsensitive;
+#else
+inline constexpr Qt::CaseSensitivity PathCaseSensitivity = Qt::CaseSensitive;
+#endif
 
 struct ListedImage
 {
