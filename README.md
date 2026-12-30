@@ -31,6 +31,14 @@ macOS blocks the app the first time, because it is not registered with Apple (th
 3. Open the Apple menu > System Settings > Privacy & Security and scroll down to Security. Next to the message about WallpaperShuffler, click "Open Anyway". The button is only there for about an hour after step 2; if you don't see it, repeat step 2.
 4. Confirm that you want to open the app, and enter your Mac password if asked.
 
+Alternatively, replace steps 2-4 with one command. After step 1, open the Terminal app, paste this and press Return, then open WallpaperShuffler as usual:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/WallpaperShuffler.app
+```
+
+It removes the mark that macOS puts on downloaded files, for this app only.
+
 The app starts without a window: click its icon in the menu bar at the top of the screen to open it.
 
 Steps 2-4 follow [Apple's instructions](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) for apps from unknown developers. Only do this for apps you trust.
