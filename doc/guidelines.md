@@ -15,6 +15,9 @@ For new and changed code. Some older code does not follow them yet. The rules on
   build and work on macOS and Linux too; a small condition for one platform is fine where it is needed.
 - **Colours** in code come from the widget's palette at the time of painting, never from a constant or a stored value: the theme can change
   while the windows are open. The values are in `theme.cpp`.
+- **Special characters** in the interface: only those that Segoe UI has, or an icon. For any other character Qt 6.12 loads all installed fonts to
+  find one that has it, and on Windows that takes about 16 MB of memory until the app exits. In a status bar even a hidden
+  widget causes it, because the bar measures all of its widgets.
 - Known Qt pitfalls: [images](../qtutils/docs/qt-image-quirks.md), [icons](../qtutils/docs/qt-icon-quirks.md),
   [styling](../qtutils/docs/qt-styling-quirks.md), [reading files](../qtutils/docs/qt-io-quirks.md).
 

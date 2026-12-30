@@ -235,7 +235,7 @@ MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	_progressBar.setVisible(false);
 	ui->statusBar->addWidget(&_progressBar);
 	_cancelSearchButton.setObjectName("cancelSearchButton"); // For the stylesheet
-	_cancelSearchButton.setText("✕");
+	_cancelSearchButton.setText("×"); // The multiplication sign: the interface font has no cross, see "Special characters" in guidelines.md
 	_cancelSearchButton.setToolTip("Cancel the search");
 	_cancelSearchButton.setVisible(false);
 	ui->statusBar->addWidget(&_cancelSearchButton);
