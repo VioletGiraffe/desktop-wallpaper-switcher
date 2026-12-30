@@ -53,6 +53,23 @@ protected:
 		return file.readAll();
 	}
 
+	QStringList pathsInFile(const QString& fileName)
+	{
+		QStringList paths;
+		for (const QByteArray& line : readFile(fileName).split('\n'))
+			if (const QJsonValue imagePath = QJsonDocument::fromJson(line)["path"]; imagePath.isString())
+				paths.push_back(imagePath.toString());
+		return paths;
+	}
+
+	QStringList loadedPaths()
+	{
+		QStringList paths;
+		for (const auto& [id, image] : changer().images())
+			paths.push_back(image.imageFilePath());
+		return paths;
+	}
+
 	// As if the user chose it in the main window
 	void chooseDisplayMode(WPOPTIONS mode)
 	{
@@ -352,19 +369,6 @@ TEST_CASE_METHOD(ListFixture, "A list can be moved together with the images in i
 	addImages({ "lists/a", "lists/below/b", "c", "lists 2/d" });
 	REQUIRE(changer().saveList(path("lists/list.wil")));
 
-	const auto pathsInFile = [this](const QString& fileName) {
-		QStringList paths;
-		for (const QByteArray& line : readFile(fileName).split('\n'))
-			if (const QJsonValue imagePath = QJsonDocument::fromJson(line)["path"]; imagePath.isString())
-				paths.push_back(imagePath.toString());
-		return paths;
-	};
-	const auto loadedPaths = [this] {
-		QStringList paths;
-		for (const auto& [id, image] : changer().images())
-			paths.push_back(image.imageFilePath());
-		return paths;
-	};
 	CHECK(pathsInFile("lists/list.wil") == QStringList{ "a.png", "below/b.png", imagePath("c"), imagePath("lists 2/d") });
 
 	REQUIRE(QDir().rename(path("lists"), path("moved")));
@@ -380,6 +384,21 @@ TEST_CASE_METHOD(ListFixture, "A list can be moved together with the images in i
 	writeFile("moved/list.wil", Header + R"({"path":"../c.png"})");
 	REQUIRE(changer().loadList(path("moved/list.wil")));
 	CHECK(loadedPaths() == QStringList{ imagePath("c") });
+}
+
+TEST_CASE_METHOD(ListFixture, "Absolute paths from Windows and macOS stay the same in a list that is opened on either", "[list]")
+{
+	const QStringList paths{ "C:/Pictures/a.jpg", "/Users/me/b.jpg" };
+	QByteArray contents = Header;
+	for (const QString& imagePath : paths)
+		contents += R"({"path":")" + imagePath.toUtf8() + R"("})" "\n";
+	writeFile("list.wil", contents);
+	REQUIRE(changer().loadList(path("list.wil")) == 0);
+	CHECK(loadedPaths() == paths);
+
+	REQUIRE(QDir().mkpath(path("other")));
+	REQUIRE(changer().saveList(path("other/list.wil")));
+	CHECK(pathsInFile("other/list.wil") == paths);
 }
 
 #ifdef Q_OS_WIN // Elsewhere these are different folders

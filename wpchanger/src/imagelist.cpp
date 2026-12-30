@@ -69,7 +69,10 @@ static QString pathInFile(const QString& imagePath, const QString& listFolder)
 
 static QString pathFromFile(const QString& path, const QString& listFolder)
 {
-	return QDir::isRelativePath(path) ? QDir::cleanPath(listFolder + path) : path;
+	// A list may come from another system, and Qt recognizes drive letters only on Windows.
+	// With the slash: on macOS "a:b.jpg" is the file that Finder shows as "a/b.jpg".
+	const bool hasDriveLetter = path.size() > 2 && path[0].isLetter() && path[1] == ':' && path[2] == '/';
+	return !hasDriveLetter && QDir::isRelativePath(path) ? QDir::cleanPath(listFolder + path) : path;
 }
 
 static QJsonObject imageToJson(const Image& image, const QString& listFolder)
