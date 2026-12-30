@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A tag's run does everything that the branch's run of the same commit does
+concurrency:
+  group: ${{ github.sha }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   windows-installer:
     name: Windows tests and installer
