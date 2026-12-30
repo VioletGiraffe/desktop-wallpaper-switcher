@@ -37,7 +37,8 @@ class QtImageListItem : public QTreeWidgetItem
 public:
 	QtImageListItem(ImageId id, const Image& img);
 
-	virtual bool operator<(const QTreeWidgetItem &other) const;
+	// Orders by the sorted column, then by name, then by folder. The current wallpaper comes first in MarkerColumn.
+	bool operator<(const QTreeWidgetItem &other) const override;
 
 	void setCurrent(bool current);
 	void setDisplayMode(WPOPTIONS mode);

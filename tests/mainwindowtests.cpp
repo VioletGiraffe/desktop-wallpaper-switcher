@@ -42,6 +42,8 @@ RESTORE_COMPILER_WARNINGS
 #include <algorithm>
 #include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
 static QImage shownPixels(ImageThumbnailWidget& widget)
 {
@@ -205,6 +207,67 @@ TEST_CASE_METHOD(AppFixture, "Changes to the list keep the user's column widths"
 	{
 		CAPTURE(column);
 		CHECK(list->columnWidth(column) == 60 + column);
+	}
+}
+
+TEST_CASE_METHOD(AppFixture, "Every column of the list sorts by its meaning and equal rows by name and folder", "[window][list]")
+{
+	struct Row
+	{
+		QString path;
+		ImgParams params;
+	};
+	struct Order
+	{
+		int column;
+		QStringList names;
+	};
+
+	const auto [rows, order] = GENERATE(
+		std::pair{ std::vector<Row>{ { "f/img10.png", {} }, { "f/Img2.png", {} }, { "f/img1.png", {} } }, Order{ FileNameColumn, { "img1", "Img2", "img10" } } },
+		// 10.2, 9.1 and 0.5 bits per pixel
+		std::pair{ std::vector<Row>{ { "f/a.png", { 80, 100, 10200 } }, { "f/b.png", { 80, 100, 9100 } }, { "f/c.png", { 80, 100, 500 } } },
+			Order{ BppColumn, { "c", "b", "a" } } },
+		// The first one has more pixels than an int can hold
+		std::pair{ std::vector<Row>{ { "f/a.svg", { 65536, 65537, 1 } }, { "f/b.png", { 1920, 1080, 1 } }, { "f/c.png", { 1080, 1920, 1 } }, { "f/d.png", { 900, 900, 1 } },
+			{ "f/e.png", { 1920, 1080, 1 } }, { "f/f.png", { 1080, 1920, 1 } } }, Order{ DimensionsColumn, { "d", "c", "f", "b", "e", "a" } } },
+		// Shown as 10 KB, 1 KB and 1 KB
+		std::pair{ std::vector<Row>{ { "f/a.png", { 8, 8, 10240 } }, { "f/b.png", { 8, 8, 1500 } }, { "f/c.png", { 8, 8, 1100 } } },
+			Order{ FileSizeColumn, { "c", "b", "a" } } },
+		std::pair{ std::vector<Row>{ { "f/d.png", { 8, 8, 1, FILL } }, { "f/c.png", { 8, 8, 1, CENTERED } }, { "f/b.png", { 8, 8, 1, FILL } }, { "f/a.png", { 8, 8, 1, STRETCHED } } },
+			Order{ DisplayModeColumn, { "c", "b", "d", "a" } } },
+		std::pair{ std::vector<Row>{ { "f/a.png", {} }, { "f/c.JPG", {} }, { "f/b.jpg", {} } }, Order{ ImageFormatColumn, { "b", "c", "a" } } },
+		std::pair{ std::vector<Row>{ { "trip 10/a.png", {} }, { "Trip 2/c.png", {} }, { "trip 2/b10.png", {} }, { "trip 2/b9.png", {} } },
+			Order{ FolderColumn, { "b9", "b10", "c", "a" } } });
+	CAPTURE(order.column);
+
+	for (const auto& [relativePath, params] : rows)
+		REQUIRE(changer().addImage(path(relativePath), params._width > 0 ? params : ImgParams{ 8, 8, 1 })); // Without a size the file would be read
+
+	auto* list = window().findChild<QTreeWidget*>("_imageList");
+	const auto shownNames = [list] {
+		QStringList names;
+		for (int i = 0; i < list->topLevelItemCount(); ++i)
+			names.push_back(list->topLevelItem(i)->text(FileNameColumn).section('.', 0, 0));
+		return names;
+	};
+	list->sortByColumn(order.column, Qt::AscendingOrder);
+	CHECK(shownNames() == order.names);
+	list->sortByColumn(order.column, Qt::DescendingOrder);
+	CHECK(shownNames() == QStringList(order.names.rbegin(), order.names.rend()));
+}
+
+TEST_CASE_METHOD(AppFixture, "Sorting by the mark of the current wallpaper keeps it at the top and the other images by name", "[window][list]")
+{
+	addImages({ "img10", "img2", "img1" });
+	auto* list = window().findChild<QTreeWidget*>("_imageList");
+	list->sortByColumn(MarkerColumn, Qt::AscendingOrder);
+	for (const QString& current : QStringList{ "img2", "img10" })
+	{
+		CAPTURE(current);
+		REQUIRE(changer().setWallpaper(idOf(current)));
+		CHECK(list->topLevelItem(0)->text(FileNameColumn) == current + ".png");
+		CHECK(list->topLevelItem(1)->text(FileNameColumn) == "img1.png");
 	}
 }
 
