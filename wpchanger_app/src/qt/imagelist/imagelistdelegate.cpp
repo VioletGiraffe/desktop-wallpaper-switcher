@@ -35,7 +35,7 @@ static RowColors rowColors(const QStyleOptionViewItem& cell, const QModelIndex& 
 
 	if (rowData.data(FileMissingRole).toBool())
 	{
-		const QColor error = defaultErrorText(base, text);
+		const QColor error = defaultErrorText(base);
 		if (selected)
 			return { mix(base, error, 0.45f), text };
 		return { mix(base, error, 0.15f), mix(error, text, 0.25f) };
