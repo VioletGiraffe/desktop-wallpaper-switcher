@@ -33,6 +33,7 @@ DISABLE_COMPILER_WARNINGS
 #include <QSplitter>
 #include <QStatusBar>
 #include <QStatusTipEvent>
+#include <QSystemTrayIcon>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QUrl>
@@ -130,7 +131,7 @@ TEST_CASE_METHOD(AppFixture, "Minimizing the main window hides it in the tray", 
 	// Windows shows the window minimized at first if the app was started from a shortcut with "Run: Minimized"
 	SECTION("It stays open when it is restored at once")
 	{
-		QMetaObject::invokeMethod(&window(), "restoreWindow");
+		emit window().findChild<QSystemTrayIcon*>()->activated(QSystemTrayIcon::Trigger);
 		QCoreApplication::processEvents();
 		CHECK(window().isVisible());
 		CHECK_FALSE(window().isMinimized());

@@ -74,19 +74,6 @@ static QString damagedEntriesMessage(size_t numEntries)
 	return QString("Damaged entries skipped in the image list: %1").arg(numEntries);
 }
 
-static QIcon appIconForTray()
-{
-	const QIcon appIcon(":/app-icon.ico");
-#ifdef Q_OS_WIN
-	// Qt multiplies the tray icon's size in screen pixels by the device pixel ratio once more, and would pass a frame that is too large (6.12.1).
-	// It passes the right one if there is no other: QIcon never enlarges a frame.
-	const int size = qRound(16 * QGuiApplication::primaryScreen()->devicePixelRatio());
-	return appIcon.pixmap(QSize(size, size), 1.0);
-#else
-	return appIcon;
-#endif
-}
-
 static QIcon grayscaleIcon(const QIcon& icon)
 {
 	QIcon result;
@@ -110,7 +97,7 @@ static QIcon grayscaleIcon(const QIcon& icon)
 MainWindow::MainWindow(WallpaperChanger& wpChanger, QWidget *parent) :
 	QMainWindow(parent),
 	ui(new Ui::MainWindow),
-	_switchingTrayIcon(appIconForTray()),
+	_switchingTrayIcon(WidgetUtils::iconForSystemTray(QIcon(":/app-icon.ico"))),
 	_stoppedTrayIcon(grayscaleIcon(_switchingTrayIcon)),
 	_trayIcon(_stoppedTrayIcon, this),
 	_browserWindow(wpChanger),
@@ -358,7 +345,7 @@ bool MainWindow::event(QEvent * event)
 	if(event->type() == QEvent::WindowStateChange && isMinimized())
 	{
 		QTimer::singleShot(0, this, [this] {
-			if (isMinimized()) // restoreWindow() may have restored it since
+			if (isMinimized()) // It may have been restored since
 				hide();
 		});
 	}
@@ -768,7 +755,7 @@ void MainWindow::resumeSwitching()
 void MainWindow::trayIconActivated(QSystemTrayIcon::ActivationReason reason)
 {
 	if (reason == QSystemTrayIcon::DoubleClick || reason == QSystemTrayIcon::MiddleClick || reason == QSystemTrayIcon::Trigger)
-		restoreWindow();
+		WidgetUtils::bringWindowToFront(this);
 	else if (reason == QSystemTrayIcon::Context)
 	{
 		QMenu menu;
@@ -781,14 +768,6 @@ void MainWindow::trayIconActivated(QSystemTrayIcon::ActivationReason reason)
 
 		menu.exec(_trayIcon.geometry().topLeft());
 	}
-}
-
-void MainWindow::restoreWindow()
-{
-	show();
-	setWindowState( (windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);
-	raise();
-	activateWindow();
 }
 
 //Key pressed

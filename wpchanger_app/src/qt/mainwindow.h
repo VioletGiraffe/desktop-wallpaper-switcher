@@ -97,7 +97,6 @@ private slots:
 
 // Interface
 	void trayIconActivated(QSystemTrayIcon::ActivationReason reason);
-	void restoreWindow();
 	// Quits unless the user cancels the question about unsaved changes
 	void exitApp();
 
